@@ -1,0 +1,308 @@
+import type {
+  AuthUser,
+  AvatarExpression,
+  CreateInterviewPayload,
+  InterviewDetail,
+  InterviewerInfo,
+  InterviewStatus,
+  InterviewSummary,
+  InterviewTurn,
+  PersonaId,
+  UserProfile,
+} from '../types/interview';
+
+const STORAGE_KEY = 'entrevistai_demo_v1';
+
+interface StoredInterviewRecord {
+  interview: InterviewDetail;
+  interviewer: InterviewerInfo;
+  turns: InterviewTurn[];
+}
+
+interface DemoState {
+  user: AuthUser | null;
+  profile: UserProfile | null;
+  interviews: StoredInterviewRecord[];
+}
+
+function readState(): DemoState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return { user: null, profile: null, interviews: [] };
+    const parsed = JSON.parse(raw) as Partial<DemoState>;
+    return {
+      user: parsed.user ?? null,
+      profile: parsed.profile ?? null,
+      interviews: Array.isArray(parsed.interviews) ? parsed.interviews : [],
+    };
+  } catch {
+    return { user: null, profile: null, interviews: [] };
+  }
+}
+
+function writeState(state: DemoState) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage quota errors in demo mode
+  }
+}
+
+export const FALLBACK_INTERVIEWERS: InterviewerInfo[] = [
+  {
+    id: 'calmo',
+    nome: 'O Calmo',
+    personalidade: 'calmo',
+    titulo: 'RH / Tech Recruiter',
+    nivel_pressao: 1,
+    descricao:
+      'Amigável e acolhedor. Foca em soft skills, trajetória e fit cultural, reformulando perguntas com calma se você travar.',
+    avatar_url: '/avatars/calmo',
+    voice_id: 'pt-BR-calm',
+    perguntas_por_hora_min: 8,
+    perguntas_por_hora_max: 10,
+    silencio_estrategico_seg: 3,
+  },
+  {
+    id: 'curioso',
+    nome: 'O Curioso',
+    personalidade: 'curioso',
+    titulo: 'Tech Lead Investigativo',
+    nivel_pressao: 2,
+    descricao:
+      'Analítico e investigativo. Explora seus projetos do currículo e questiona a fundo decisões técnicas e arquiteturais.',
+    avatar_url: '/avatars/curioso',
+    voice_id: 'pt-BR-curious',
+    perguntas_por_hora_min: 12,
+    perguntas_por_hora_max: 15,
+    silencio_estrategico_seg: 3,
+  },
+  {
+    id: 'desafiador',
+    nome: 'O Desafiador',
+    personalidade: 'desafiador',
+    titulo: 'Engenheiro Sênior',
+    nivel_pressao: 3,
+    descricao:
+      'Direto e exigente. Cruza requisitos da vaga com lacunas do currículo, cobra métricas concretas e usa silêncios estratégicos.',
+    avatar_url: '/avatars/desafiador',
+    voice_id: 'pt-BR-firm',
+    perguntas_por_hora_min: 10,
+    perguntas_por_hora_max: 12,
+    silencio_estrategico_seg: 5,
+  },
+  {
+    id: 'provocador',
+    nome: 'O Provocador',
+    personalidade: 'provocador',
+    titulo: 'Stress Test / Cético',
+    nivel_pressao: 4,
+    descricao:
+      'Cético e incisivo. Desmonta respostas ensaiadas, usa inversões de clichê e dilemas sob pressão para testar compostura.',
+    avatar_url: '/avatars/provocador',
+    voice_id: 'pt-BR-skeptic',
+    perguntas_por_hora_min: 8,
+    perguntas_por_hora_max: 10,
+    silencio_estrategico_seg: 7,
+  },
+];
+
+function buildLocalOpeningTurn(
+  personaId: PersonaId,
+  candidateName: string,
+  companyRole: string,
+): { pergunta_ia: string; expressao_ia: AvatarExpression; dica_interna: string } {
+  const firstName = candidateName.trim().split(/\s+/)[0] || 'candidato';
+  switch (personaId) {
+    case 'calmo':
+      return {
+        pergunta_ia: `Olá, ${firstName}! Obrigado por estar aqui hoje para conversarmos sobre a vaga de ${companyRole}. Fique à vontade, não precisa ter pressa. Para começarmos, me fala um pouco sobre você e sua trajetória até aqui?`,
+        expressao_ia: 'sorriso',
+        dica_interna:
+          'Apresente sua trajetória em até 2 minutos conectando sua experiência atual diretamente ao que a vaga pede.',
+      };
+    case 'curioso':
+      return {
+        pergunta_ia: `Oi, ${firstName}, tudo bem? Obrigado pelo tempo para falarmos sobre ${companyRole}. Eu gosto de começar entendendo a lógica por trás das suas escolhas. Me conta um resumo da sua trajetória e o que despertou seu interesse técnico por essa posição?`,
+        expressao_ia: 'pensativo',
+        dica_interna:
+          'Mostre raciocínio claro: conecte seus projetos reais aos desafios técnicos da vaga.',
+      };
+    case 'desafiador':
+      return {
+        pergunta_ia: `Olá, ${firstName}. Vamos direto ao ponto para avaliar sua aderência a ${companyRole}. Me resume sua trajetória focando no que você realmente construiu e entregou de concreto até hoje.`,
+        expressao_ia: 'serio',
+        dica_interna:
+          'Evite adjetivos genéricos. Cite projetos concretos, seu papel individual e resultados mensuráveis.',
+      };
+    case 'provocador':
+      return {
+        pergunta_ia: `Oi, ${firstName}. Já aviso que não costumo me impressionar com discurso pronto de entrevista. Esquece a biografia decorada: quem é você na prática quando o projeto aperta em ${companyRole}, e por que eu deveria continuar essa conversa com você?`,
+        expressao_ia: 'cetico',
+        dica_interna:
+          'Mantenha a calma e responda com autenticidade usando um fato real da sua experiência.',
+      };
+  }
+}
+
+export function getDemoUser(): AuthUser | null {
+  return readState().user;
+}
+
+export function setDemoUser(name: string): AuthUser {
+  const cleanName = name.trim() || 'Candidato Demo';
+  const state = readState();
+  const user: AuthUser = {
+    id: 'demo-local-user',
+    name: cleanName,
+    email: 'demo@entrevistai.local',
+    image: null,
+  };
+  const profile: UserProfile = state.profile ?? {
+    id: user.id,
+    nome: cleanName,
+    email: user.email,
+    avatar_url: null,
+    curriculo_padrao: null,
+    cargo_alvo: null,
+  };
+  profile.nome = cleanName;
+  writeState({ ...state, user, profile });
+  return user;
+}
+
+export function clearDemoUser() {
+  const state = readState();
+  writeState({ ...state, user: null });
+}
+
+export function getDemoProfile(): UserProfile | null {
+  return readState().profile;
+}
+
+export function saveDemoProfile(patch: Partial<UserProfile>): UserProfile | null {
+  const state = readState();
+  if (!state.user) return null;
+  const current: UserProfile = state.profile ?? {
+    id: state.user.id,
+    nome: state.user.name,
+    email: state.user.email,
+    avatar_url: null,
+    curriculo_padrao: null,
+    cargo_alvo: null,
+  };
+  const next = { ...current, ...patch };
+  writeState({ ...state, profile: next });
+  return next;
+}
+
+export function listDemoInterviews(): InterviewSummary[] {
+  return readState()
+    .interviews.map((item) => ({
+      ...item.interview,
+      interviewer_nome: item.interviewer.nome,
+      interviewer_titulo: item.interviewer.titulo,
+      nivel_pressao: item.interviewer.nivel_pressao,
+    }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+export function getDemoInterview(id: string): StoredInterviewRecord | null {
+  return readState().interviews.find((item) => item.interview.id === id) ?? null;
+}
+
+export function createDemoInterview(
+  payload: CreateInterviewPayload,
+  interviewer: InterviewerInfo,
+): StoredInterviewRecord {
+  const state = readState();
+  const userName = state.user?.name ?? 'Candidato';
+  const now = new Date().toISOString();
+  const id = crypto.randomUUID();
+  const opening = buildLocalOpeningTurn(payload.interviewer_id, userName, payload.empresa_vaga);
+
+  const interview: InterviewDetail = {
+    id,
+    user_id: state.user?.id ?? 'demo-local-user',
+    interviewer_id: payload.interviewer_id,
+    empresa_vaga: payload.empresa_vaga.trim(),
+    nivel: payload.nivel,
+    descricao_vaga: payload.descricao_vaga.trim(),
+    curriculo_usado: payload.curriculo_usado.trim(),
+    status: 'em_andamento',
+    score_precisao: null,
+    resumo_geral: null,
+    pontos_fortes: [],
+    pontos_melhoria: [],
+    metricas_lances: {},
+    duracao_seg: 0,
+    started_at: now,
+    finished_at: null,
+    created_at: now,
+    interviewer_nome: interviewer.nome,
+    interviewer_titulo: interviewer.titulo,
+    nivel_pressao: interviewer.nivel_pressao,
+  };
+
+  const firstTurn: InterviewTurn = {
+    id: crypto.randomUUID(),
+    interview_id: id,
+    ordem: 1,
+    etapa: 'abertura',
+    eh_followup: false,
+    eh_pegadinha: false,
+    pergunta_ia: opening.pergunta_ia,
+    expressao_ia: opening.expressao_ia,
+    resposta_usuario: null,
+    tempo_resposta_seg: null,
+    classificacao_lance: null,
+    nota_lance: null,
+    star_componentes: null,
+    feedback_ia: null,
+    resposta_ideal: null,
+    dica_usada: false,
+    dica_interna: opening.dica_interna,
+    created_at: now,
+  };
+
+  const record: StoredInterviewRecord = { interview, interviewer, turns: [firstTurn] };
+
+  let nextProfile = state.profile;
+  if (payload.salvar_curriculo_padrao && nextProfile) {
+    nextProfile = { ...nextProfile, curriculo_padrao: payload.curriculo_usado.trim() };
+  }
+
+  writeState({
+    ...state,
+    profile: nextProfile,
+    interviews: [record, ...state.interviews],
+  });
+
+  return record;
+}
+
+export function updateDemoInterviewStatus(
+  id: string,
+  status: InterviewStatus,
+  duracaoSeg: number,
+): InterviewDetail | null {
+  const state = readState();
+  const idx = state.interviews.findIndex((item) => item.interview.id === id);
+  if (idx === -1) return null;
+
+  const target = state.interviews[idx];
+  const updated: InterviewDetail = {
+    ...target.interview,
+    status,
+    duracao_seg: Math.max(target.interview.duracao_seg, Math.round(duracaoSeg)),
+    finished_at:
+      status === 'cancelada' || status === 'concluida'
+        ? target.interview.finished_at ?? new Date().toISOString()
+        : target.interview.finished_at,
+  };
+
+  const nextList = [...state.interviews];
+  nextList[idx] = { ...target, interview: updated };
+  writeState({ ...state, interviews: nextList });
+  return updated;
+}

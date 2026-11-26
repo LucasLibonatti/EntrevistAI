@@ -1,0 +1,161 @@
+import type {
+  AuthUser,
+  CreateInterviewPayload,
+  HealthStatus,
+  InterviewDetail,
+  InterviewerInfo,
+  InterviewSummary,
+  InterviewTurn,
+  UserProfile,
+} from '../types/interview';
+
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  if (init?.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    headers,
+    credentials: 'include',
+  });
+
+  const text = await res.text();
+  let parsed: Record<string, unknown> = {};
+  if (text) {
+    try {
+      parsed = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      parsed = {};
+    }
+  }
+
+  if (!res.ok) {
+    const message =
+      (typeof parsed.error === 'string' && parsed.error) ||
+      (typeof parsed.message === 'string' && parsed.message) ||
+      `Erro na requisição (${res.status})`;
+    throw new ApiError(message, res.status);
+  }
+
+  return parsed as T;
+}
+
+export function fetchHealth(): Promise<HealthStatus> {
+  return apiFetch<HealthStatus>('/health');
+}
+
+export function fetchInterviewers(): Promise<{
+  source: string;
+  interviewers: InterviewerInfo[];
+}> {
+  return apiFetch('/interviewers');
+}
+
+export async function fetchCurrentUser(): Promise<AuthUser | null> {
+  try {
+    const data = await apiFetch<{ user: AuthUser }>('/me');
+    return data.user;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return null;
+    throw err;
+  }
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<void> {
+  await apiFetch('/auth/sign-in/email', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export async function signUpWithEmail(name: string, email: string, password: string): Promise<void> {
+  await apiFetch('/auth/sign-up/email', {
+    method: 'POST',
+    body: JSON.stringify({ name, email, password }),
+  });
+}
+
+export async function signInWithSocial(provider: 'google' | 'github'): Promise<void> {
+  const data = await apiFetch<{ url?: string; redirect?: boolean }>('/auth/sign-in/social', {
+    method: 'POST',
+    body: JSON.stringify({
+      provider,
+      callbackURL: `${window.location.origin}/lobby`,
+    }),
+  });
+  if (data.url) {
+    window.location.assign(data.url);
+  }
+}
+
+export async function signOutSession(): Promise<void> {
+  await apiFetch('/auth/sign-out', { method: 'POST', body: '{}' });
+}
+
+export async function fetchProfile(): Promise<UserProfile | null> {
+  const data = await apiFetch<{ profile: UserProfile | null }>('/profile');
+  return data.profile;
+}
+
+export async function updateProfile(payload: {
+  nome?: string;
+  cargo_alvo?: string | null;
+  curriculo_padrao?: string | null;
+}): Promise<UserProfile | null> {
+  const data = await apiFetch<{ profile: UserProfile | null }>('/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+  return data.profile;
+}
+
+export async function fetchInterviews(): Promise<InterviewSummary[]> {
+  const data = await apiFetch<{ interviews: InterviewSummary[] }>('/interviews');
+  return data.interviews;
+}
+
+export async function createInterview(payload: CreateInterviewPayload): Promise<{
+  interview: InterviewDetail;
+  interviewer: InterviewerInfo;
+  turns: InterviewTurn[];
+  openingHint?: string;
+}> {
+  return apiFetch('/interviews', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchInterviewById(id: string): Promise<{
+  interview: InterviewDetail;
+  interviewer: InterviewerInfo;
+  turns: InterviewTurn[];
+}> {
+  return apiFetch(`/interviews/${encodeURIComponent(id)}`);
+}
+
+export async function updateInterviewStatus(
+  id: string,
+  status: 'em_andamento' | 'avaliando' | 'cancelada',
+  duracaoSeg: number,
+): Promise<InterviewDetail> {
+  const data = await apiFetch<{ interview: InterviewDetail }>(
+    `/interviews/${encodeURIComponent(id)}/status`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ status, duracao_seg: duracaoSeg }),
+    },
+  );
+  return data.interview;
+}

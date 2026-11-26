@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import { getAuth, requireAuth, type AppEnv } from './auth.js';
 import { query } from './db.js';
 import { PERSONAS_CATALOG, type PersonaPublicInfo } from './prompts/catalog.js';
+import { profileRoutes } from './routes/profile.js';
+import { interviewsRoutes } from './routes/interviews.js';
 
 export const app = new Hono().basePath('/api');
 
@@ -54,10 +56,12 @@ app.on(['POST', 'GET'], '/auth/*', async (c) => {
   return await getAuth().handler(c.req.raw);
 });
 
-// Rotas autenticadas (expandidas na Fase 3 e Fase 4)
+// Rotas autenticadas (expandidas na Fase 4)
 const authed = new Hono<AppEnv>();
 authed.use('*', requireAuth);
 authed.get('/me', (c) => c.json({ user: c.get('user') }));
+authed.route('/profile', profileRoutes);
+authed.route('/interviews', interviewsRoutes);
 
 app.route('/', authed);
 
