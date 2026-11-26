@@ -9,7 +9,7 @@ const PERSONA_VOICE_PROFILES: Record<PersonaId, { rate: number; pitch: number }>
   provocador: { rate: 0.96, pitch: 0.88 },
 };
 
-export type ActiveTtsProvider = 'edge' | 'elevenlabs' | 'browser' | null;
+export type ActiveTtsProvider = 'edge' | 'browser' | null;
 
 export interface SpeakOptions {
   useServerTts?: boolean;
@@ -121,7 +121,7 @@ export function useSpeechSynthesis() {
 
       if (options?.useServerTts !== false) {
         try {
-          const { blob, provider } = await synthesizeSpeechAudio(
+          const { blob } = await synthesizeSpeechAudio(
             text,
             personaId,
             options?.interviewId,
@@ -136,7 +136,7 @@ export function useSpeechSynthesis() {
 
           audio.onplay = () => {
             if (!mountedRef.current || requestSeqRef.current !== seq) return;
-            setActiveProvider(provider === 'elevenlabs' ? 'elevenlabs' : 'edge');
+            setActiveProvider('edge');
             setIsWaitingPause(false);
             setIsSpeaking(true);
             pulseTimerRef.current = window.setInterval(() => {

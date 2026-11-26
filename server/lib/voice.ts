@@ -3,7 +3,7 @@ import type { PersonaId } from '../prompts/catalog.js';
 import { stripSpeechArtifacts } from '../prompts/builders.js';
 import { groqTranscribeAudio, hasGroqKey } from './groq.js';
 
-export type TtsProviderName = 'edge' | 'elevenlabs';
+export type TtsProviderName = 'edge';
 export type SttProviderName = 'huggingface' | 'deepgram' | 'groq';
 
 export interface EdgeVoiceConfig {
@@ -32,10 +32,6 @@ export interface TranscribeResult {
   model: string;
 }
 
-export function hasElevenLabsKey(): boolean {
-  return Boolean(process.env.ELEVENLABS_API_KEY?.trim());
-}
-
 export function hasHuggingFaceKey(): boolean {
   return Boolean(process.env.HUGGINGFACE_API_KEY?.trim());
 }
@@ -45,13 +41,7 @@ export function hasDeepgramKey(): boolean {
 }
 
 export function getVoiceCapabilities() {
-  const ttsMode = (process.env.TTS_PROVIDER?.trim().toLowerCase() || 'edge') as
-    | 'edge'
-    | 'elevenlabs'
-    | 'auto';
-  const ttsProviders: string[] = ['edge'];
-  if (hasElevenLabsKey()) ttsProviders.push('elevenlabs');
-  ttsProviders.push('browser');
+  const ttsProviders: string[] = ['edge', 'browser'];
 
   const sttProviders: string[] = ['browser'];
   if (hasHuggingFaceKey()) sttProviders.push('huggingface');
@@ -59,7 +49,7 @@ export function getVoiceCapabilities() {
   if (hasGroqKey()) sttProviders.push('groq');
 
   return {
-    ttsDefault: ttsMode === 'elevenlabs' && hasElevenLabsKey() ? 'elevenlabs' : 'edge',
+    ttsDefault: 'edge',
     ttsProviders,
     sttProviders,
   };
@@ -96,93 +86,11 @@ export async function synthesizeWithEdge(
   };
 }
 
-export async function synthesizeWithElevenLabs(text: string): Promise<SynthesizeSpeechResult> {
-  const apiKey = process.env.ELEVENLABS_API_KEY?.trim();
-  if (!apiKey) {
-    throw new Error('ELEVENLABS_API_KEY não configurada no servidor.');
-  }
-
-  const cleanText = stripSpeechArtifacts(text).slice(0, 1500);
-  if (!cleanText) {
-    throw new Error('Texto vazio para síntese de voz.');
-  }
-
-  const voiceId =
-    process.env.ELEVENLABS_VOICE_ID?.trim() ||
-    process.env.JARVIS_VOZ?.trim() ||
-    'pNInz6obpgDQGcFmaJgB';
-  const modelId =
-    process.env.ELEVENLABS_MODEL?.trim() ||
-    process.env.JARVIS_MODELO_VOZ?.trim() ||
-    'eleven_multilingual_v2';
-
-  const res = await fetch(
-    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`,
-    {
-      method: 'POST',
-      headers: {
-        'xi-api-key': apiKey,
-        'Content-Type': 'application/json',
-        Accept: 'audio/mpeg',
-      },
-      body: JSON.stringify({
-        text: cleanText,
-        model_id: modelId,
-        voice_settings: {
-          stability: 0.55,
-          similarity_boost: 0.75,
-        },
-      }),
-      signal: AbortSignal.timeout(20_000),
-    },
-  );
-
-  if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new Error(`ElevenLabs (${res.status}): ${errText.slice(0, 180)}`);
-  }
-
-  const buffer = await res.arrayBuffer();
-  const audio = new Uint8Array(buffer);
-  if (audio.byteLength === 0) {
-    throw new Error('ElevenLabs retornou áudio vazio.');
-  }
-
-  return {
-    audio,
-    contentType: 'audio/mpeg',
-    provider: 'elevenlabs',
-    voice: voiceId,
-  };
-}
-
 export async function synthesizeSpeech(
   text: string,
   personaId: PersonaId,
 ): Promise<SynthesizeSpeechResult> {
-  const providerPref = (process.env.TTS_PROVIDER?.trim().toLowerCase() || 'edge') as
-    | 'edge'
-    | 'elevenlabs'
-    | 'auto';
-
-  if (providerPref === 'elevenlabs' && hasElevenLabsKey()) {
-    try {
-      return await synthesizeWithElevenLabs(text);
-    } catch (err) {
-      console.warn('[EntrevistAI TTS] ElevenLabs falhou, usando fallback Edge Neural:', err);
-      return await synthesizeWithEdge(text, personaId);
-    }
-  }
-
-  try {
-    return await synthesizeWithEdge(text, personaId);
-  } catch (err) {
-    if (providerPref === 'auto' && hasElevenLabsKey()) {
-      console.warn('[EntrevistAI TTS] Edge falhou, tentando fallback ElevenLabs:', err);
-      return await synthesizeWithElevenLabs(text);
-    }
-    throw err;
-  }
+  return synthesizeWithEdge(text, personaId);
 }
 
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024;

@@ -21,26 +21,22 @@ describe('voice multi-provider configuration', () => {
     }
   });
 
-  it('reporta capacidades gratuitas por padrão e ativa opcionais via env', () => {
-    delete process.env.ELEVENLABS_API_KEY;
+  it('reporta Edge Neural TTS gratuito por padrão e provedores STT conforme env', () => {
     delete process.env.HUGGINGFACE_API_KEY;
     delete process.env.DEEPGRAM_API_KEY;
     delete process.env.GROQ_API_KEY;
-    delete process.env.TTS_PROVIDER;
 
     const base = getVoiceCapabilities();
     expect(base.ttsDefault).toBe('edge');
     expect(base.ttsProviders).toEqual(['edge', 'browser']);
     expect(base.sttProviders).toEqual(['browser']);
 
-    process.env.ELEVENLABS_API_KEY = 'sk_test';
-    process.env.TTS_PROVIDER = 'elevenlabs';
     process.env.HUGGINGFACE_API_KEY = 'hf_test';
     process.env.GROQ_API_KEY = 'gsk_test';
 
     const withKeys = getVoiceCapabilities();
-    expect(withKeys.ttsDefault).toBe('elevenlabs');
-    expect(withKeys.ttsProviders).toEqual(['edge', 'elevenlabs', 'browser']);
+    expect(withKeys.ttsDefault).toBe('edge');
+    expect(withKeys.ttsProviders).toEqual(['edge', 'browser']);
     expect(withKeys.sttProviders).toEqual(['browser', 'huggingface', 'groq']);
   });
 });

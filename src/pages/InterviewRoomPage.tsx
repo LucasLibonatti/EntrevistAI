@@ -467,11 +467,9 @@ export function InterviewRoomPage() {
           <span className="hidden md:inline-block text-[11px] text-zinc-500">
             {demoMode
               ? 'Sessão Local'
-              : tts.activeProvider === 'elevenlabs'
-                ? 'Voz: ElevenLabs'
-                : tts.activeProvider === 'edge'
-                  ? 'Voz: Edge Neural'
-                  : 'Neon + Voz'}
+              : tts.activeProvider === 'edge'
+                ? 'Voz: Edge Neural'
+                : 'Neon + Voz'}
           </span>
         </div>
       </header>
