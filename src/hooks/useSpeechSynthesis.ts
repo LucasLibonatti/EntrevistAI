@@ -16,6 +16,23 @@ export interface SpeakOptions {
   interviewId?: string;
 }
 
+const VOLUME_STORAGE_KEY = 'entrevistai_tts_volume';
+
+function readInitialVolume(): number {
+  if (typeof window === 'undefined') return 0.55;
+  try {
+    const raw = window.localStorage.getItem(VOLUME_STORAGE_KEY);
+    if (!raw) return 0.55;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) {
+      return Math.max(0, Math.min(1, parsed));
+    }
+  } catch {
+    // ignore storage read error
+  }
+  return 0.55;
+}
+
 export function useSpeechSynthesis() {
   const browserSupported =
     typeof window !== 'undefined' &&
@@ -23,6 +40,7 @@ export function useSpeechSynthesis() {
     typeof SpeechSynthesisUtterance !== 'undefined';
 
   const [enabled, setEnabled] = useState(true);
+  const [volume, setVolumeState] = useState<number>(readInitialVolume);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isWaitingPause, setIsWaitingPause] = useState(false);
   const [speechPulse, setSpeechPulse] = useState(0);
@@ -30,6 +48,7 @@ export function useSpeechSynthesis() {
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
 
+  const volumeRef = useRef(volume);
   const pauseTimerRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -104,6 +123,7 @@ export function useSpeechSynthesis() {
         const profile = PERSONA_VOICE_PROFILES[personaId] ?? PERSONA_VOICE_PROFILES.calmo;
         utterance.rate = profile.rate;
         utterance.pitch = profile.pitch;
+        utterance.volume = volumeRef.current;
 
         utterance.onstart = () => {
           if (mountedRef.current) {
@@ -178,6 +198,7 @@ export function useSpeechSynthesis() {
           cleanupAudioElement();
           const url = URL.createObjectURL(blob);
           const audio = new Audio(url);
+          audio.volume = volumeRef.current;
           audioUrlRef.current = url;
           audioRef.current = audio;
 
@@ -260,6 +281,20 @@ export function useSpeechSynthesis() {
     });
   }, [stopSpeaking]);
 
+  const setVolume = useCallback((next: number) => {
+    const clamped = Math.max(0, Math.min(1, next));
+    volumeRef.current = clamped;
+    setVolumeState(clamped);
+    if (audioRef.current) {
+      audioRef.current.volume = clamped;
+    }
+    try {
+      window.localStorage.setItem(VOLUME_STORAGE_KEY, String(clamped));
+    } catch {
+      // ignore storage write error
+    }
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -277,6 +312,7 @@ export function useSpeechSynthesis() {
   return {
     supported: true,
     enabled,
+    volume,
     isSpeaking,
     isWaitingPause,
     speechPulse,
@@ -284,6 +320,7 @@ export function useSpeechSynthesis() {
     autoplayBlocked,
     ttsError,
     toggleEnabled,
+    setVolume,
     speak,
     stopSpeaking,
   };

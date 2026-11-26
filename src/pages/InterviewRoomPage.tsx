@@ -868,19 +868,31 @@ export function InterviewRoomPage() {
             {media.cameraEnabled ? <Camera size={19} /> : <CameraOff size={19} />}
           </button>
 
-          <button
-            type="button"
-            onClick={tts.toggleEnabled}
-            aria-label={tts.enabled ? 'Desativar voz do entrevistador' : 'Ativar voz do entrevistador'}
-            className={cn(
-              'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
-              tts.enabled
-                ? 'border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
-                : 'border-zinc-800 bg-zinc-900 text-zinc-500',
-            )}
-          >
-            {tts.enabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
-          </button>
+          <div className="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 pr-2.5">
+            <button
+              type="button"
+              onClick={tts.toggleEnabled}
+              aria-label={tts.enabled ? 'Desativar voz do entrevistador' : 'Ativar voz do entrevistador'}
+              className={cn(
+                'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
+                tts.enabled
+                  ? 'border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
+                  : 'border-zinc-800 bg-zinc-900 text-zinc-500',
+              )}
+            >
+              {tts.enabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={Math.round(tts.volume * 100)}
+              onChange={(e) => tts.setVolume(Number(e.target.value) / 100)}
+              aria-label="Volume da voz do entrevistador"
+              title={`Volume: ${Math.round(tts.volume * 100)}%`}
+              className="hidden sm:block w-20 accent-emerald-500 cursor-pointer"
+            />
+          </div>
 
           <button
             type="button"
