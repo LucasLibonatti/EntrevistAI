@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { synthesizeSpeechAudio } from '../lib/api';
 import type { PersonaId } from '../types/interview';
 
 const PERSONA_VOICE_PROFILES: Record<PersonaId, { rate: number; pitch: number }> = {
@@ -8,8 +9,15 @@ const PERSONA_VOICE_PROFILES: Record<PersonaId, { rate: number; pitch: number }>
   provocador: { rate: 0.96, pitch: 0.88 },
 };
 
+export type ActiveTtsProvider = 'edge' | 'elevenlabs' | 'browser' | null;
+
+export interface SpeakOptions {
+  useServerTts?: boolean;
+  interviewId?: string;
+}
+
 export function useSpeechSynthesis() {
-  const supported =
+  const browserSupported =
     typeof window !== 'undefined' &&
     'speechSynthesis' in window &&
     typeof SpeechSynthesisUtterance !== 'undefined';
@@ -18,27 +26,51 @@ export function useSpeechSynthesis() {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isWaitingPause, setIsWaitingPause] = useState(false);
   const [speechPulse, setSpeechPulse] = useState(0);
+  const [activeProvider, setActiveProvider] = useState<ActiveTtsProvider>(null);
 
   const pauseTimerRef = useRef<number | null>(null);
+  const pulseTimerRef = useRef<number | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
+  const requestSeqRef = useRef(0);
+
+  const cleanupAudioElement = useCallback(() => {
+    if (pulseTimerRef.current !== null) {
+      window.clearInterval(pulseTimerRef.current);
+      pulseTimerRef.current = null;
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.onended = null;
+      audioRef.current.onerror = null;
+      audioRef.current = null;
+    }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+  }, []);
 
   const stopSpeaking = useCallback(() => {
+    requestSeqRef.current += 1;
     if (pauseTimerRef.current !== null) {
       window.clearTimeout(pauseTimerRef.current);
       pauseTimerRef.current = null;
     }
-    if (supported) {
+    cleanupAudioElement();
+    if (browserSupported) {
       window.speechSynthesis.cancel();
     }
     if (mountedRef.current) {
       setIsWaitingPause(false);
       setIsSpeaking(false);
     }
-  }, [supported]);
+  }, [browserSupported, cleanupAudioElement]);
 
-  const speakNow = useCallback(
+  const speakWithBrowser = useCallback(
     (text: string, personaId: PersonaId) => {
-      if (!supported || !text.trim()) return;
+      if (!browserSupported || !text.trim()) return;
 
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -56,6 +88,7 @@ export function useSpeechSynthesis() {
 
       utterance.onstart = () => {
         if (mountedRef.current) {
+          setActiveProvider('browser');
           setIsWaitingPause(false);
           setIsSpeaking(true);
           setSpeechPulse((p) => p + 1);
@@ -78,13 +111,68 @@ export function useSpeechSynthesis() {
 
       window.speechSynthesis.speak(utterance);
     },
-    [supported],
+    [browserSupported],
+  );
+
+  const speakNow = useCallback(
+    async (text: string, personaId: PersonaId, options?: SpeakOptions) => {
+      const seq = requestSeqRef.current;
+      if (!text.trim()) return;
+
+      if (options?.useServerTts !== false) {
+        try {
+          const { blob, provider } = await synthesizeSpeechAudio(
+            text,
+            personaId,
+            options?.interviewId,
+          );
+          if (!mountedRef.current || requestSeqRef.current !== seq) return;
+
+          cleanupAudioElement();
+          const url = URL.createObjectURL(blob);
+          const audio = new Audio(url);
+          audioUrlRef.current = url;
+          audioRef.current = audio;
+
+          audio.onplay = () => {
+            if (!mountedRef.current || requestSeqRef.current !== seq) return;
+            setActiveProvider(provider === 'elevenlabs' ? 'elevenlabs' : 'edge');
+            setIsWaitingPause(false);
+            setIsSpeaking(true);
+            pulseTimerRef.current = window.setInterval(() => {
+              if (mountedRef.current) setSpeechPulse((p) => p + 1);
+            }, 140);
+          };
+
+          audio.onended = () => {
+            cleanupAudioElement();
+            if (mountedRef.current) setIsSpeaking(false);
+          };
+
+          audio.onerror = () => {
+            cleanupAudioElement();
+            if (mountedRef.current) {
+              setIsSpeaking(false);
+              speakWithBrowser(text, personaId);
+            }
+          };
+
+          await audio.play();
+          return;
+        } catch {
+          if (!mountedRef.current || requestSeqRef.current !== seq) return;
+        }
+      }
+
+      speakWithBrowser(text, personaId);
+    },
+    [cleanupAudioElement, speakWithBrowser],
   );
 
   const speak = useCallback(
-    (text: string, personaId: PersonaId, delaySec = 0) => {
+    (text: string, personaId: PersonaId, delaySec = 0, options?: SpeakOptions) => {
       stopSpeaking();
-      if (!enabled || !supported || !text.trim()) return;
+      if (!enabled || !text.trim()) return;
 
       const safeDelayMs = Math.max(0, Math.min(10, delaySec)) * 1000;
       if (safeDelayMs > 0) {
@@ -92,14 +180,14 @@ export function useSpeechSynthesis() {
         pauseTimerRef.current = window.setTimeout(() => {
           pauseTimerRef.current = null;
           if (mountedRef.current) {
-            speakNow(text, personaId);
+            void speakNow(text, personaId, options);
           }
         }, safeDelayMs);
       } else {
-        speakNow(text, personaId);
+        void speakNow(text, personaId, options);
       }
     },
-    [enabled, speakNow, stopSpeaking, supported],
+    [enabled, speakNow, stopSpeaking],
   );
 
   const toggleEnabled = useCallback(() => {
@@ -117,18 +205,20 @@ export function useSpeechSynthesis() {
       if (pauseTimerRef.current !== null) {
         window.clearTimeout(pauseTimerRef.current);
       }
-      if (supported) {
+      cleanupAudioElement();
+      if (browserSupported) {
         window.speechSynthesis.cancel();
       }
     };
-  }, [supported]);
+  }, [browserSupported, cleanupAudioElement]);
 
   return {
-    supported,
+    supported: true,
     enabled,
     isSpeaking,
     isWaitingPause,
     speechPulse,
+    activeProvider,
     toggleEnabled,
     speak,
     stopSpeaking,

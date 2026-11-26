@@ -167,7 +167,7 @@ export async function updateInterviewStatus(
 export function transcribeAudio(
   audioBlob: Blob,
   interviewId?: string,
-): Promise<{ text: string; model: string }> {
+): Promise<{ text: string; provider?: string; model: string }> {
   const form = new FormData();
   form.append('audio', audioBlob, 'resposta.webm');
   if (interviewId) {
@@ -177,6 +177,32 @@ export function transcribeAudio(
     method: 'POST',
     body: form,
   });
+}
+
+export async function synthesizeSpeechAudio(
+  text: string,
+  personaId: string,
+  interviewId?: string,
+): Promise<{ blob: Blob; provider: string }> {
+  const res = await fetch('/api/ai/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({
+      text,
+      persona_id: personaId,
+      interview_id: interviewId,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new ApiError(errText || `Erro no TTS (${res.status})`, res.status);
+  }
+
+  const blob = await res.blob();
+  const provider = res.headers.get('X-TTS-Provider') || 'edge';
+  return { blob, provider };
 }
 
 export function submitInterviewAnswer(

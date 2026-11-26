@@ -41,6 +41,11 @@ export interface HealthStatus {
   service: string;
   db: boolean;
   groq: boolean;
+  voice?: {
+    ttsDefault: string;
+    ttsProviders: string[];
+    sttProviders: string[];
+  };
   authProviders: {
     google: boolean;
     github: boolean;

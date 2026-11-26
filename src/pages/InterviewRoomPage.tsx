@@ -24,6 +24,7 @@ import { useAuth } from '../context/authContext';
 import { useToast } from '../context/toastContext';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useMediaPreview } from '../hooks/useMediaPreview';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import {
@@ -93,8 +94,13 @@ export function InterviewRoomPage() {
     autoStart: true,
   });
   const recorder = useVoiceRecorder();
+  const speechRec = useSpeechRecognition();
   const tts = useSpeechSynthesis();
   const toast = useToast();
+
+  const [voiceInputMode, setVoiceInputMode] = useState<'browser' | 'cloud'>(() =>
+    speechRec.supported ? 'browser' : 'cloud',
+  );
 
   const [interview, setInterview] = useState<InterviewDetail | null>(null);
   const [interviewer, setInterviewer] = useState<InterviewerInfo | null>(null);
@@ -187,10 +193,13 @@ export function InterviewRoomPage() {
     spokenTurnIdRef.current = currentTurn.id;
 
     const timer = window.setTimeout(() => {
-      tts.speak(currentTurn.pergunta_ia, interviewer.id, 0);
+      tts.speak(currentTurn.pergunta_ia, interviewer.id, 0, {
+        useServerTts: !demoMode,
+        interviewId: interview?.id,
+      });
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [currentTurn, interviewer, tts]);
+  }, [currentTurn, demoMode, interview?.id, interviewer, tts]);
 
   const sendAnswer = useCallback(
     async (text: string) => {
@@ -239,6 +248,7 @@ export function InterviewRoomPage() {
               nextWithHint.pergunta_ia,
               interviewer.id,
               res.replyMeta.pausa_antes_seg,
+              { useServerTts: !demoMode, interviewId: interview.id },
             );
             return [...updated, nextWithHint];
           }
@@ -263,6 +273,22 @@ export function InterviewRoomPage() {
     if (!interview || interview.status !== 'em_andamento' || processingStep) return;
     setActionError(null);
 
+    if (voiceInputMode === 'browser' && speechRec.supported) {
+      if (!speechRec.isListening) {
+        tts.stopSpeaking();
+        speechRec.startListening();
+        return;
+      }
+
+      const transcript = speechRec.stopListening();
+      if (!transcript) {
+        setActionError('Não detectei fala. Tente falar mais perto do microfone ou troque para Nuvem.');
+        return;
+      }
+      await sendAnswer(transcript);
+      return;
+    }
+
     if (!recorder.isRecording) {
       tts.stopSpeaking();
       await recorder.startRecording(media.stream);
@@ -277,12 +303,12 @@ export function InterviewRoomPage() {
 
     if (demoMode) {
       setActionError(
-        'Transcrição Whisper roda no servidor com Groq. No Modo Local, digite sua resposta no painel ao lado.',
+        'No Modo Local sem servidor, use "Voz ao vivo" (Chrome/Edge) ou digite sua resposta.',
       );
       return;
     }
 
-    setProcessingStep('Transcrevendo sua fala com Whisper...');
+    setProcessingStep('Transcrevendo sua fala na nuvem...');
     try {
       const stt = await transcribeAudio(audioBlob, interview.id);
       if (!stt.text) {
@@ -338,9 +364,13 @@ export function InterviewRoomPage() {
     (t) => typeof t.resposta_usuario === 'string' && t.resposta_usuario.trim().length > 0,
   );
 
+  const isListeningOrRecording =
+    (voiceInputMode === 'browser' && speechRec.isListening) || recorder.isRecording;
+
   const handleFinishAndEvaluate = async () => {
     if (!interview) return;
     tts.stopSpeaking();
+    speechRec.stopListening();
     recorder.cancelRecording();
     media.stopMedia();
     setConfirmExitOpen(false);
@@ -364,6 +394,7 @@ export function InterviewRoomPage() {
 
   const handleConfirmExit = async () => {
     tts.stopSpeaking();
+    speechRec.stopListening();
     recorder.cancelRecording();
     media.stopMedia();
     if (interview && interview.status === 'em_andamento') {
@@ -434,7 +465,13 @@ export function InterviewRoomPage() {
             {formatClock(elapsedSec)}
           </span>
           <span className="hidden md:inline-block text-[11px] text-zinc-500">
-            {demoMode ? 'Sessão Local' : 'Neon + Groq'}
+            {demoMode
+              ? 'Sessão Local'
+              : tts.activeProvider === 'elevenlabs'
+                ? 'Voz: ElevenLabs'
+                : tts.activeProvider === 'edge'
+                  ? 'Voz: Edge Neural'
+                  : 'Neon + Voz'}
           </span>
         </div>
       </header>
@@ -530,10 +567,12 @@ export function InterviewRoomPage() {
                 </div>
               )}
 
-              {recorder.isRecording && (
+              {isListeningOrRecording && (
                 <div className="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-rose-600/90 px-3 py-1 text-xs font-bold text-white shadow">
                   <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
-                  Gravando {formatClock(recorder.recordingSec)}
+                  {speechRec.isListening
+                    ? 'Ouvindo ao vivo...'
+                    : `Gravando ${formatClock(recorder.recordingSec)}`}
                 </div>
               )}
 
@@ -560,7 +599,12 @@ export function InterviewRoomPage() {
               {tts.supported && (
                 <button
                   type="button"
-                  onClick={() => tts.speak(currentTurn.pergunta_ia, interviewer.id, 0)}
+                  onClick={() =>
+                    tts.speak(currentTurn.pergunta_ia, interviewer.id, 0, {
+                      useServerTts: !demoMode,
+                      interviewId: interview.id,
+                    })
+                  }
                   className="shrink-0 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700 cursor-pointer"
                 >
                   Repetir voz
@@ -569,7 +613,14 @@ export function InterviewRoomPage() {
             </div>
           )}
 
-          {(actionError || recorder.recorderError || processingStep) && (
+          {speechRec.isListening && (
+            <div className="mx-auto w-full max-w-3xl rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-100">
+              <strong className="text-emerald-300">Você (ao vivo):</strong>{' '}
+              {speechRec.fullTranscript || 'Pode começar a falar...'}
+            </div>
+          )}
+
+          {(actionError || recorder.recorderError || speechRec.recognitionError || processingStep) && (
             <div
               className={cn(
                 'mx-auto w-full max-w-3xl rounded-xl border px-4 py-2 text-xs flex items-center gap-2',
@@ -579,7 +630,12 @@ export function InterviewRoomPage() {
               )}
             >
               {processingStep && <Loader2 size={14} className="animate-spin shrink-0" />}
-              <span>{processingStep ?? actionError ?? recorder.recorderError}</span>
+              <span>
+                {processingStep ??
+                  actionError ??
+                  speechRec.recognitionError ??
+                  recorder.recorderError}
+              </span>
             </div>
           )}
         </div>
@@ -701,22 +757,40 @@ export function InterviewRoomPage() {
       {/* Bottom Meet Controls */}
       <footer className="border-t border-zinc-800/80 bg-zinc-950 px-5 py-3.5">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          {speechRec.supported && (
+            <button
+              type="button"
+              disabled={isListeningOrRecording}
+              onClick={() =>
+                setVoiceInputMode((prev) => (prev === 'browser' ? 'cloud' : 'browser'))
+              }
+              title="Alternar reconhecimento de voz (Navegador grátis ao vivo vs Nuvem HF/Groq)"
+              className="hidden sm:inline-flex h-10 items-center rounded-full border border-zinc-800 bg-zinc-900 px-3 text-[11px] font-medium text-zinc-300 hover:border-zinc-700 disabled:opacity-45 cursor-pointer"
+            >
+              {voiceInputMode === 'browser' ? 'STT: Ao vivo' : 'STT: Nuvem'}
+            </button>
+          )}
+
           <button
             type="button"
             disabled={isFinished || Boolean(processingStep)}
             onClick={() => void handleToggleVoiceRecord()}
-            aria-label={recorder.isRecording ? 'Parar e enviar fala' : 'Falar resposta'}
+            aria-label={isListeningOrRecording ? 'Parar e enviar fala' : 'Falar resposta'}
             className={cn(
               'inline-flex h-12 items-center gap-2 rounded-full px-5 text-xs sm:text-sm font-bold transition cursor-pointer disabled:opacity-45',
-              recorder.isRecording
+              isListeningOrRecording
                 ? 'bg-rose-600 text-white hover:bg-rose-500'
                 : 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400',
             )}
           >
-            {recorder.isRecording ? (
+            {isListeningOrRecording ? (
               <>
                 <Square size={15} fill="currentColor" />
-                <span>Enviar fala ({formatClock(recorder.recordingSec)})</span>
+                <span>
+                  {speechRec.isListening
+                    ? 'Enviar fala'
+                    : `Enviar fala (${formatClock(recorder.recordingSec)})`}
+                </span>
               </>
             ) : (
               <>
@@ -726,11 +800,18 @@ export function InterviewRoomPage() {
             )}
           </button>
 
-          {recorder.isRecording && (
+          {isListeningOrRecording && (
             <button
               type="button"
-              onClick={recorder.cancelRecording}
-              aria-label="Cancelar gravação"
+              onClick={() => {
+                if (speechRec.isListening) {
+                  speechRec.stopListening();
+                  speechRec.resetTranscript();
+                } else {
+                  recorder.cancelRecording();
+                }
+              }}
+              aria-label="Cancelar fala"
               className="grid h-12 w-12 place-items-center rounded-full border border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700 cursor-pointer"
             >
               <X size={18} />

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { getAuth, requireAuth, type AppEnv } from './auth.js';
 import { query } from './db.js';
+import { getVoiceCapabilities } from './lib/voice.js';
 import { PERSONAS_CATALOG, type PersonaPublicInfo } from './prompts/catalog.js';
 import { profileRoutes } from './routes/profile.js';
 import { interviewsRoutes } from './routes/interviews.js';
@@ -14,6 +15,7 @@ app.get('/health', (c) => {
     service: 'entrevistai',
     db: Boolean(process.env.DATABASE_URL),
     groq: Boolean(process.env.GROQ_API_KEY),
+    voice: getVoiceCapabilities(),
     authProviders: {
       google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
       github: Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
