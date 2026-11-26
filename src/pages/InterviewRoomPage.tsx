@@ -99,7 +99,7 @@ export function InterviewRoomPage() {
   const toast = useToast();
 
   const [voiceInputMode, setVoiceInputMode] = useState<'browser' | 'cloud'>(() =>
-    speechRec.supported ? 'browser' : 'cloud',
+    demoMode && speechRec.supported ? 'browser' : 'cloud',
   );
 
   const [interview, setInterview] = useState<InterviewDetail | null>(null);
@@ -603,9 +603,14 @@ export function InterviewRoomPage() {
                       interviewId: interview.id,
                     })
                   }
-                  className="shrink-0 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700 cursor-pointer"
+                  className={cn(
+                    'shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition',
+                    tts.autoplayBlocked
+                      ? 'border-emerald-500 bg-emerald-500 text-zinc-950 hover:bg-emerald-400'
+                      : 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700',
+                  )}
                 >
-                  Repetir voz
+                  {tts.autoplayBlocked ? 'Ouvir voz' : 'Repetir voz'}
                 </button>
               )}
             </div>

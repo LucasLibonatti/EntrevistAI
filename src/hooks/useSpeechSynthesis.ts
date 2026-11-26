@@ -27,6 +27,7 @@ export function useSpeechSynthesis() {
   const [isWaitingPause, setIsWaitingPause] = useState(false);
   const [speechPulse, setSpeechPulse] = useState(0);
   const [activeProvider, setActiveProvider] = useState<ActiveTtsProvider>(null);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   const pauseTimerRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
@@ -170,6 +171,7 @@ export function useSpeechSynthesis() {
 
           audio.onplay = () => {
             if (!mountedRef.current || requestSeqRef.current !== seq) return;
+            setAutoplayBlocked(false);
             setActiveProvider('edge');
             setIsWaitingPause(false);
             setIsSpeaking(true);
@@ -191,9 +193,22 @@ export function useSpeechSynthesis() {
             }
           };
 
-          await audio.play();
-          return;
-        } catch {
+          try {
+            await audio.play();
+            return;
+          } catch (playErr) {
+            if (playErr instanceof Error && playErr.name === 'NotAllowedError') {
+              if (mountedRef.current) {
+                setAutoplayBlocked(true);
+                setIsWaitingPause(false);
+                setIsSpeaking(false);
+              }
+              return;
+            }
+            throw playErr;
+          }
+        } catch (err) {
+          console.warn('[EntrevistAI TTS] Falha no Edge TTS do servidor:', err);
           if (!mountedRef.current || requestSeqRef.current !== seq) return;
         }
       }
@@ -253,6 +268,7 @@ export function useSpeechSynthesis() {
     isWaitingPause,
     speechPulse,
     activeProvider,
+    autoplayBlocked,
     toggleEnabled,
     speak,
     stopSpeaking,
