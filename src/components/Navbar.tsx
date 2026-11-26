@@ -73,6 +73,18 @@ export function Navbar() {
 
           {user ? (
             <div className="flex items-center gap-2 pl-2 border-l border-zinc-800">
+              {demoMode && health?.db && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logout();
+                    navigate('/login');
+                  }}
+                  className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-300 transition hover:bg-emerald-500/25 cursor-pointer"
+                >
+                  Entrar com Neon
+                </button>
+              )}
               <div className="hidden md:flex flex-col text-right leading-tight">
                 <span className="text-xs font-semibold text-zinc-200">{user.name}</span>
                 <span className="text-[11px] text-zinc-500">

@@ -66,21 +66,34 @@ export async function synthesizeWithEdge(
 
   const cfg = EDGE_VOICE_BY_PERSONA[personaId] ?? EDGE_VOICE_BY_PERSONA.calmo;
   const tts = new MsEdgeTTS();
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
   try {
-    await tts.setMetadata(cfg.voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(cleanText, {
-      rate: cfg.rate,
-      pitch: cfg.pitch,
+    const synthesizeTask = (async () => {
+      await tts.setMetadata(cfg.voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+      const { audioStream } = tts.toStream(cleanText, {
+        rate: cfg.rate,
+        pitch: cfg.pitch,
+      });
+
+      const chunks: Buffer[] = [];
+      for await (const chunk of audioStream) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
+      }
+      const audio = new Uint8Array(Buffer.concat(chunks));
+      if (audio.byteLength === 0) {
+        throw new Error('Edge TTS retornou áudio vazio.');
+      }
+      return audio;
+    })();
+
+    const timeoutTask = new Promise<never>((_, reject) => {
+      timeoutId = setTimeout(() => {
+        reject(new Error('Edge TTS excedeu o tempo limite de 12s.'));
+      }, 12_000);
     });
 
-    const chunks: Buffer[] = [];
-    for await (const chunk of audioStream) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
-    }
-    const audio = new Uint8Array(Buffer.concat(chunks));
-    if (audio.byteLength === 0) {
-      throw new Error('Edge TTS retornou áudio vazio.');
-    }
+    const audio = await Promise.race([synthesizeTask, timeoutTask]);
 
     return {
       audio,
@@ -89,6 +102,7 @@ export async function synthesizeWithEdge(
       voice: cfg.voice,
     };
   } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
     tts.close();
   }
 }

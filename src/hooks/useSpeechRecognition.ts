@@ -71,69 +71,75 @@ export function useSpeechRecognition() {
     return combined;
   }, []);
 
-  const startListening = useCallback((): boolean => {
-    const Ctor = getSpeechRecognitionCtor();
-    if (!Ctor) {
-      setRecognitionError(
-        'Reconhecimento ao vivo indisponível neste navegador. Use o modo Whisper na nuvem.',
-      );
-      return false;
-    }
+  const startListening = useCallback(
+    (onNetworkBlocked?: () => void): boolean => {
+      const Ctor = getSpeechRecognitionCtor();
+      if (!Ctor) {
+        setRecognitionError(
+          'Reconhecimento ao vivo indisponível neste navegador. Use o modo STT: Nuvem.',
+        );
+        return false;
+      }
 
-    stopListening();
-    resetTranscript();
+      stopListening();
+      resetTranscript();
 
-    try {
-      const rec = new Ctor();
-      rec.lang = 'pt-BR';
-      rec.continuous = true;
-      rec.interimResults = true;
+      try {
+        const rec = new Ctor();
+        rec.lang = 'pt-BR';
+        rec.continuous = true;
+        rec.interimResults = true;
 
-      rec.onresult = (ev) => {
-        if (!mountedRef.current) return;
-        let nextFinal = finalRef.current;
-        let nextInterim = '';
+        rec.onresult = (ev) => {
+          if (!mountedRef.current) return;
+          let nextFinal = finalRef.current;
+          let nextInterim = '';
 
-        for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
-          const chunk = ev.results[i][0]?.transcript ?? '';
-          if (ev.results[i].isFinal) {
-            nextFinal = `${nextFinal} ${chunk}`.replace(/\s+/g, ' ').trim();
-          } else {
-            nextInterim = `${nextInterim} ${chunk}`.replace(/\s+/g, ' ').trim();
+          for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
+            const chunk = ev.results[i][0]?.transcript ?? '';
+            if (ev.results[i].isFinal) {
+              nextFinal = `${nextFinal} ${chunk}`.replace(/\s+/g, ' ').trim();
+            } else {
+              nextInterim = `${nextInterim} ${chunk}`.replace(/\s+/g, ' ').trim();
+            }
           }
-        }
 
-        finalRef.current = nextFinal;
-        interimRef.current = nextInterim;
-        setFinalTranscript(nextFinal);
-        setInterimTranscript(nextInterim);
-      };
+          finalRef.current = nextFinal;
+          interimRef.current = nextInterim;
+          setFinalTranscript(nextFinal);
+          setInterimTranscript(nextInterim);
+        };
 
-      rec.onerror = (ev) => {
-        if (!mountedRef.current) return;
-        if (ev.error === 'not-allowed') {
-          setRecognitionError('Permissão do microfone negada no navegador.');
-        } else if (ev.error !== 'aborted' && ev.error !== 'no-speech') {
-          setRecognitionError(`Erro no reconhecimento de voz (${ev.error}).`);
-        }
+        rec.onerror = (ev) => {
+          if (!mountedRef.current) return;
+          setIsListening(false);
+          if (ev.error === 'not-allowed') {
+            setRecognitionError('Permissão do microfone negada no navegador.');
+          } else if (ev.error === 'network' || ev.error === 'service-not-allowed') {
+            setRecognitionError(null);
+            onNetworkBlocked?.();
+          } else if (ev.error !== 'aborted' && ev.error !== 'no-speech') {
+            setRecognitionError(`Erro no reconhecimento de voz (${ev.error}).`);
+          }
+        };
+
+        rec.onend = () => {
+          if (!mountedRef.current) return;
+          setIsListening(false);
+        };
+
+        recognitionRef.current = rec;
+        rec.start();
+        setIsListening(true);
+        return true;
+      } catch {
+        setRecognitionError('Não foi possível iniciar o reconhecimento de voz ao vivo.');
         setIsListening(false);
-      };
-
-      rec.onend = () => {
-        if (!mountedRef.current) return;
-        setIsListening(false);
-      };
-
-      recognitionRef.current = rec;
-      rec.start();
-      setIsListening(true);
-      return true;
-    } catch {
-      setRecognitionError('Não foi possível iniciar o reconhecimento de voz ao vivo.');
-      setIsListening(false);
-      return false;
-    }
-  }, [resetTranscript, stopListening]);
+        return false;
+      }
+    },
+    [resetTranscript, stopListening],
+  );
 
   useEffect(() => {
     mountedRef.current = true;

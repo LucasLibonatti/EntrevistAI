@@ -96,11 +96,10 @@ export function InterviewRoomPage() {
   const recorder = useVoiceRecorder();
   const speechRec = useSpeechRecognition();
   const tts = useSpeechSynthesis();
+  const { speak: speakTts, stopSpeaking } = tts;
   const toast = useToast();
 
-  const [voiceInputMode, setVoiceInputMode] = useState<'browser' | 'cloud'>(() =>
-    demoMode && speechRec.supported ? 'browser' : 'cloud',
-  );
+  const [voiceInputMode, setVoiceInputMode] = useState<'browser' | 'cloud'>('cloud');
 
   const [interview, setInterview] = useState<InterviewDetail | null>(null);
   const [interviewer, setInterviewer] = useState<InterviewerInfo | null>(null);
@@ -193,13 +192,13 @@ export function InterviewRoomPage() {
     spokenTurnIdRef.current = currentTurn.id;
 
     const timer = window.setTimeout(() => {
-      tts.speak(currentTurn.pergunta_ia, interviewer.id, 0, {
-        useServerTts: !demoMode,
+      speakTts(currentTurn.pergunta_ia, interviewer.id, 0, {
+        useServerTts: true,
         interviewId: interview?.id,
       });
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [currentTurn, demoMode, interview?.id, interviewer, tts]);
+  }, [currentTurn, interview?.id, interviewer, speakTts]);
 
   const sendAnswer = useCallback(
     async (text: string) => {
@@ -209,7 +208,7 @@ export function InterviewRoomPage() {
 
       setActionError(null);
       setProcessingStep('Entrevistador formulando próxima pergunta...');
-      tts.stopSpeaking();
+      stopSpeaking();
 
       const spentSec = turnStartTimeRef.current
         ? Math.max(1, Math.round((Date.now() - turnStartTimeRef.current) / 1000))
@@ -244,11 +243,11 @@ export function InterviewRoomPage() {
               dica_interna: res.replyMeta.dica_interna,
             };
             spokenTurnIdRef.current = nextWithHint.id;
-            tts.speak(
+            speakTts(
               nextWithHint.pergunta_ia,
               interviewer.id,
               res.replyMeta.pausa_antes_seg,
-              { useServerTts: !demoMode, interviewId: interview.id },
+              { useServerTts: true, interviewId: interview.id },
             );
             return [...updated, nextWithHint];
           }
@@ -266,7 +265,7 @@ export function InterviewRoomPage() {
         setProcessingStep(null);
       }
     },
-    [demoMode, hintUsedThisTurn, interview, interviewer, tts],
+    [demoMode, hintUsedThisTurn, interview, interviewer, speakTts, stopSpeaking],
   );
 
   const handleToggleVoiceRecord = async () => {
@@ -275,22 +274,37 @@ export function InterviewRoomPage() {
 
     if (voiceInputMode === 'browser' && speechRec.supported) {
       if (!speechRec.isListening) {
-        tts.stopSpeaking();
-        speechRec.startListening();
+        stopSpeaking();
+        speechRec.startListening(() => {
+          setVoiceInputMode('cloud');
+          toast.info(
+            'Seu navegador bloqueou a voz ao vivo. Trocado para STT: Nuvem (Whisper).',
+          );
+          void recorder.startRecording(media.stream);
+        });
         return;
       }
 
       const transcript = speechRec.stopListening();
       if (!transcript) {
-        setActionError('Não detectei fala. Tente falar mais perto do microfone ou troque para Nuvem.');
+        setActionError(
+          'Não detectei fala. Tente falar mais perto do microfone ou troque para STT: Nuvem.',
+        );
         return;
       }
       await sendAnswer(transcript);
       return;
     }
 
+    if (demoMode) {
+      setActionError(
+        'Você está no Modo Local. Crie ou entre na sua conta Neon para transcrever áudio com o Groq Whisper, ou envie sua resposta por texto.',
+      );
+      return;
+    }
+
     if (!recorder.isRecording) {
-      tts.stopSpeaking();
+      stopSpeaking();
       await recorder.startRecording(media.stream);
       return;
     }
@@ -598,8 +612,8 @@ export function InterviewRoomPage() {
                 <button
                   type="button"
                   onClick={() =>
-                    tts.speak(currentTurn.pergunta_ia, interviewer.id, 0, {
-                      useServerTts: !demoMode,
+                    speakTts(currentTurn.pergunta_ia, interviewer.id, 0, {
+                      useServerTts: true,
                       interviewId: interview.id,
                     })
                   }
@@ -623,7 +637,11 @@ export function InterviewRoomPage() {
             </div>
           )}
 
-          {(actionError || recorder.recorderError || speechRec.recognitionError || processingStep) && (
+          {(actionError ||
+            recorder.recorderError ||
+            speechRec.recognitionError ||
+            tts.ttsError ||
+            processingStep) && (
             <div
               className={cn(
                 'mx-auto w-full max-w-3xl rounded-xl border px-4 py-2 text-xs flex items-center gap-2',
@@ -637,7 +655,8 @@ export function InterviewRoomPage() {
                 {processingStep ??
                   actionError ??
                   speechRec.recognitionError ??
-                  recorder.recorderError}
+                  recorder.recorderError ??
+                  tts.ttsError}
               </span>
             </div>
           )}

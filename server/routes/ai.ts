@@ -1,11 +1,30 @@
 import { Hono } from 'hono';
-import type { AppEnv } from '../auth.js';
+import { getOptionalUser, type AppEnv } from '../auth.js';
 import { logAiUsage } from '../lib/groq.js';
 import { synthesizeSpeech, transcribeAudioMultiProvider } from '../lib/voice.js';
 import { isValidPersonaId, isValidUuid } from '../lib/validation.js';
 import type { PersonaId } from '../prompts/catalog.js';
 
 export const aiRoutes = new Hono<AppEnv>();
+export const publicTtsRoute = new Hono();
+
+const TTS_WINDOW_MS = 60_000;
+const TTS_MAX_PER_WINDOW = 30;
+const ttsRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkTtsIpLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = ttsRateBuckets.get(ip);
+  if (!entry || now > entry.resetAt) {
+    ttsRateBuckets.set(ip, { count: 1, resetAt: now + TTS_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= TTS_MAX_PER_WINDOW) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
 
 aiRoutes.post('/stt', async (c) => {
   const user = c.get('user');
@@ -51,8 +70,16 @@ aiRoutes.post('/stt', async (c) => {
   }
 });
 
-aiRoutes.post('/tts', async (c) => {
-  const user = c.get('user');
+publicTtsRoute.post('/', async (c) => {
+  const ip =
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+    c.req.header('x-real-ip') ||
+    'local';
+
+  if (!checkTtsIpLimit(ip)) {
+    return c.json({ error: 'Muitas solicitações de voz. Aguarde um instante.' }, 429);
+  }
+
   let body: unknown;
   try {
     body = await c.req.json();
@@ -78,12 +105,15 @@ aiRoutes.post('/tts', async (c) => {
 
   try {
     const result = await synthesizeSpeech(text, personaId);
-    await logAiUsage({
-      userId: user.id,
-      interviewId,
-      action: 'tts',
-      model: `${result.provider}:${result.voice}`,
-    });
+    const user = await getOptionalUser(c);
+    if (user) {
+      await logAiUsage({
+        userId: user.id,
+        interviewId,
+        action: 'tts',
+        model: `${result.provider}:${result.voice}`,
+      });
+    }
 
     return new Response(Buffer.from(result.audio), {
       status: 200,

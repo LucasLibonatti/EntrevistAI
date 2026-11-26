@@ -20,7 +20,11 @@ let authInstance: ReturnType<typeof createAuth> | null = null;
 function createAuth() {
   const baseURL =
     process.env.BETTER_AUTH_URL ||
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:5173');
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : 'http://localhost:5173');
 
   const googleClientId = process.env.GOOGLE_CLIENT_ID;
   const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -50,8 +54,20 @@ function createAuth() {
       if (process.env.VERCEL_URL) {
         origins.add(`https://${process.env.VERCEL_URL}`);
       }
+      if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+        origins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+      }
       const origin = request?.headers.get('origin');
+      const host = request?.headers.get('host');
       if (origin && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        origins.add(origin);
+      }
+      if (
+        origin &&
+        host &&
+        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) &&
+        origin === `https://${host}`
+      ) {
         origins.add(origin);
       }
       return [...origins];

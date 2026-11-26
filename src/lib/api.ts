@@ -68,8 +68,8 @@ export function fetchInterviewers(): Promise<{
 
 export async function fetchCurrentUser(): Promise<AuthUser | null> {
   try {
-    const data = await apiFetch<{ user: AuthUser }>('/me');
-    return data.user;
+    const data = await apiFetch<{ user: AuthUser | null }>('/session');
+    return data.user ?? null;
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) return null;
     throw err;
@@ -164,12 +164,20 @@ export async function updateInterviewStatus(
   return data.interview;
 }
 
+function audioFilenameForMime(mimeType: string): string {
+  const lower = mimeType.toLowerCase();
+  if (lower.includes('mp4') || lower.includes('m4a')) return 'resposta.m4a';
+  if (lower.includes('ogg')) return 'resposta.ogg';
+  if (lower.includes('wav')) return 'resposta.wav';
+  return 'resposta.webm';
+}
+
 export function transcribeAudio(
   audioBlob: Blob,
   interviewId?: string,
 ): Promise<{ text: string; provider?: string; model: string }> {
   const form = new FormData();
-  form.append('audio', audioBlob, 'resposta.webm');
+  form.append('audio', audioBlob, audioFilenameForMime(audioBlob.type));
   if (interviewId) {
     form.append('interview_id', interviewId);
   }
@@ -196,8 +204,15 @@ export async function synthesizeSpeechAudio(
   });
 
   if (!res.ok) {
-    const errText = await res.text().catch(() => '');
-    throw new ApiError(errText || `Erro no TTS (${res.status})`, res.status);
+    const rawText = await res.text().catch(() => '');
+    let msg = rawText;
+    try {
+      const parsed = JSON.parse(rawText) as { error?: string };
+      if (parsed.error) msg = parsed.error;
+    } catch {
+      // keep rawText
+    }
+    throw new ApiError(msg || `Erro no TTS (${res.status})`, res.status);
   }
 
   const blob = await res.blob();

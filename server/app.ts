@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
-import { getAuth, requireAuth, type AppEnv } from './auth.js';
+import { getAuth, getOptionalUser, requireAuth, type AppEnv } from './auth.js';
 import { query } from './db.js';
 import { getVoiceCapabilities } from './lib/voice.js';
 import { PERSONAS_CATALOG, type PersonaPublicInfo } from './prompts/catalog.js';
 import { profileRoutes } from './routes/profile.js';
 import { interviewsRoutes } from './routes/interviews.js';
-import { aiRoutes } from './routes/ai.js';
+import { aiRoutes, publicTtsRoute } from './routes/ai.js';
 
 export const app = new Hono().basePath('/api');
 
@@ -47,6 +47,15 @@ app.get('/interviewers', async (c) => {
 
   return c.json({ source: 'catalog', interviewers: PERSONAS_CATALOG });
 });
+
+// Sessão opcional pública (retorna 200 sem 401 no console quando deslogado)
+app.get('/session', async (c) => {
+  const user = await getOptionalUser(c);
+  return c.json({ user });
+});
+
+// TTS gratuito com Edge Neural disponível também no Modo Local
+app.route('/ai/tts', publicTtsRoute);
 
 // Better Auth (E-mail/Senha + Google/GitHub OAuth)
 app.on(['POST', 'GET'], '/auth/*', async (c) => {

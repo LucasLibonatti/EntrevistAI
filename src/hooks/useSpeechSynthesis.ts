@@ -28,6 +28,7 @@ export function useSpeechSynthesis() {
   const [speechPulse, setSpeechPulse] = useState(0);
   const [activeProvider, setActiveProvider] = useState<ActiveTtsProvider>(null);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [ttsError, setTtsError] = useState<string | null>(null);
 
   const pauseTimerRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
@@ -84,12 +85,21 @@ export function useSpeechSynthesis() {
 
       const runUtterance = (voices: SpeechSynthesisVoice[]) => {
         if (!mountedRef.current) return;
+        const ptVoice = pickBrazilianVoice(voices);
+        if (!ptVoice) {
+          // Nunca falar português usando voz padrão em inglês do sistema
+          setIsWaitingPause(false);
+          setIsSpeaking(false);
+          setTtsError(
+            'Voz em português indisponível no navegador. Clique em "Repetir voz" para tentar o Edge Neural.',
+          );
+          return;
+        }
+
         window.speechSynthesis.cancel();
         const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = 'pt-BR';
-
-        const ptVoice = pickBrazilianVoice(voices);
-        if (ptVoice) utterance.voice = ptVoice;
+        utterance.voice = ptVoice;
 
         const profile = PERSONA_VOICE_PROFILES[personaId] ?? PERSONA_VOICE_PROFILES.calmo;
         utterance.rate = profile.rate;
@@ -97,6 +107,7 @@ export function useSpeechSynthesis() {
 
         utterance.onstart = () => {
           if (mountedRef.current) {
+            setTtsError(null);
             setActiveProvider('browser');
             setIsWaitingPause(false);
             setIsSpeaking(true);
@@ -144,7 +155,7 @@ export function useSpeechSynthesis() {
           window.speechSynthesis.removeEventListener('voiceschanged', onChanged);
           runUtterance(window.speechSynthesis.getVoices());
         }
-      }, 400);
+      }, 450);
     },
     [browserSupported],
   );
@@ -153,6 +164,7 @@ export function useSpeechSynthesis() {
     async (text: string, personaId: PersonaId, options?: SpeakOptions) => {
       const seq = requestSeqRef.current;
       if (!text.trim()) return;
+      setTtsError(null);
 
       if (options?.useServerTts !== false) {
         try {
@@ -172,6 +184,7 @@ export function useSpeechSynthesis() {
           audio.onplay = () => {
             if (!mountedRef.current || requestSeqRef.current !== seq) return;
             setAutoplayBlocked(false);
+            setTtsError(null);
             setActiveProvider('edge');
             setIsWaitingPause(false);
             setIsSpeaking(true);
@@ -269,6 +282,7 @@ export function useSpeechSynthesis() {
     speechPulse,
     activeProvider,
     autoplayBlocked,
+    ttsError,
     toggleEnabled,
     speak,
     stopSpeaking,

@@ -125,22 +125,39 @@ export function useMediaPreview(options: UseMediaPreviewOptions = {}) {
 
       const targetVideoId = videoId ?? selectedVideoId;
       const targetAudioId = audioId ?? selectedAudioId;
+      const audioConstraint: boolean | MediaTrackConstraints = targetAudioId
+        ? { deviceId: { exact: targetAudioId }, echoCancellation: true, noiseSuppression: true }
+        : { echoCancellation: true, noiseSuppression: true };
 
       try {
-        const mediaStream = await navigator.mediaDevices.getUserMedia({
-          video: targetVideoId ? { deviceId: { exact: targetVideoId } } : true,
-          audio: targetAudioId
-            ? { deviceId: { exact: targetAudioId }, echoCancellation: true, noiseSuppression: true }
-            : { echoCancellation: true, noiseSuppression: true },
-        });
+        let mediaStream: MediaStream;
+        let hasVideo = true;
+
+        try {
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: targetVideoId ? { deviceId: { exact: targetVideoId } } : true,
+            audio: audioConstraint,
+          });
+        } catch {
+          // Fallback: se o computador não tiver webcam ou estiver ocupada, mantém o microfone funcionando
+          mediaStream = await navigator.mediaDevices.getUserMedia({
+            video: false,
+            audio: audioConstraint,
+          });
+          hasVideo = false;
+        }
 
         if (!mountedRef.current) {
           for (const t of mediaStream.getTracks()) t.stop();
           return;
         }
 
-        for (const t of mediaStream.getVideoTracks()) {
-          t.enabled = cameraEnabled;
+        if (!hasVideo) {
+          setCameraEnabled(false);
+        } else {
+          for (const t of mediaStream.getVideoTracks()) {
+            t.enabled = cameraEnabled;
+          }
         }
         for (const t of mediaStream.getAudioTracks()) {
           t.enabled = micEnabled;
@@ -153,7 +170,7 @@ export function useMediaPreview(options: UseMediaPreviewOptions = {}) {
       } catch {
         if (!mountedRef.current) return;
         setPermissionError(
-          'Não foi possível acessar câmera/microfone. Você ainda pode continuar e usar modo texto.',
+          'Não foi possível acessar câmera/microfone. Verifique as permissões do navegador.',
         );
       } finally {
         if (mountedRef.current) setIsInitializing(false);
