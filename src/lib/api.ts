@@ -6,6 +6,9 @@ import type {
   InterviewerInfo,
   InterviewSummary,
   InterviewTurn,
+  QuickHintReply,
+  RespondTurnPayload,
+  RespondTurnResponse,
   UserProfile,
 } from '../types/interview';
 
@@ -20,7 +23,8 @@ export class ApiError extends Error {
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
-  if (init?.body && !headers.has('Content-Type')) {
+  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
+  if (init?.body && !isFormData && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
@@ -158,4 +162,37 @@ export async function updateInterviewStatus(
     },
   );
   return data.interview;
+}
+
+export function transcribeAudio(
+  audioBlob: Blob,
+  interviewId?: string,
+): Promise<{ text: string; model: string }> {
+  const form = new FormData();
+  form.append('audio', audioBlob, 'resposta.webm');
+  if (interviewId) {
+    form.append('interview_id', interviewId);
+  }
+  return apiFetch('/ai/stt', {
+    method: 'POST',
+    body: form,
+  });
+}
+
+export function submitInterviewAnswer(
+  interviewId: string,
+  payload: RespondTurnPayload,
+): Promise<RespondTurnResponse> {
+  return apiFetch(`/interviews/${encodeURIComponent(interviewId)}/respond`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function requestQuickHint(
+  interviewId: string,
+): Promise<{ hint: QuickHintReply }> {
+  return apiFetch(`/interviews/${encodeURIComponent(interviewId)}/hint`, {
+    method: 'POST',
+  });
 }

@@ -125,3 +125,28 @@ export interface CreateInterviewPayload {
   curriculo_usado: string;
   salvar_curriculo_padrao: boolean;
 }
+
+export interface QuickHintReply {
+  intencao_recrutador: string;
+  alerta_pegadinha: boolean;
+  estrutura_sugerida: string[];
+  gancho_do_curriculo: string;
+  evite: string;
+}
+
+export interface RespondTurnPayload {
+  resposta_usuario: string;
+  tempo_resposta_seg?: number;
+  dica_usada?: boolean;
+}
+
+export interface RespondTurnResponse {
+  answeredTurn: InterviewTurn;
+  nextTurn: InterviewTurn | null;
+  replyMeta: {
+    pausa_antes_seg: number;
+    encerrar_entrevista: boolean;
+    dica_interna: string;
+  };
+  interviewStatus: InterviewStatus;
+}

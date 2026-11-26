@@ -1,28 +1,48 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   Camera,
   CameraOff,
   Captions,
   Lightbulb,
+  Loader2,
   MessageSquareText,
   Mic,
   MicOff,
   PhoneOff,
+  Send,
   Sparkles,
+  Square,
   UserRound,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
 import { useMediaPreview } from '../hooks/useMediaPreview';
-import { fetchInterviewById, updateInterviewStatus } from '../lib/api';
+import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
+import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
+import {
+  fetchInterviewById,
+  requestQuickHint,
+  submitInterviewAnswer,
+  transcribeAudio,
+  updateInterviewStatus,
+} from '../lib/api';
 import { cn } from '../lib/cn';
-import { getDemoInterview, updateDemoInterviewStatus } from '../lib/demoStorage';
+import {
+  getDemoInterview,
+  getDemoQuickHint,
+  submitDemoAnswer,
+  updateDemoInterviewStatus,
+} from '../lib/demoStorage';
 import type {
   AvatarExpression,
   InterviewDetail,
   InterviewerInfo,
   InterviewTurn,
+  QuickHintReply,
 } from '../types/interview';
 
 const EXPRESSION_LABELS: Record<AvatarExpression, string> = {
@@ -67,6 +87,8 @@ export function InterviewRoomPage() {
     initialAudio: initialMediaState.initialAudio ?? true,
     autoStart: true,
   });
+  const recorder = useVoiceRecorder();
+  const tts = useSpeechSynthesis();
 
   const [interview, setInterview] = useState<InterviewDetail | null>(null);
   const [interviewer, setInterviewer] = useState<InterviewerInfo | null>(null);
@@ -77,12 +99,20 @@ export function InterviewRoomPage() {
   const [captionsOn, setCaptionsOn] = useState(true);
   const [sidePanelOpen, setSidePanelOpen] = useState(true);
   const [hintOpen, setHintOpen] = useState(false);
+  const [activeHint, setActiveHint] = useState<QuickHintReply | null>(null);
+  const [loadingHint, setLoadingHint] = useState(false);
+  const [hintUsedThisTurn, setHintUsedThisTurn] = useState(false);
+
   const [elapsedSec, setElapsedSec] = useState(0);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const [draftAnswer, setDraftAnswer] = useState('');
+  const [processingStep, setProcessingStep] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const exitCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const turnStartTimeRef = useRef<number>(0);
+  const spokenTurnIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -106,6 +136,7 @@ export function InterviewRoomPage() {
           setInterviewer(rec.interviewer);
           setTurns(rec.turns);
           setElapsedSec(rec.interview.duracao_seg);
+          turnStartTimeRef.current = Date.now();
         } else {
           const data = await fetchInterviewById(id);
           if (!active) return;
@@ -114,6 +145,7 @@ export function InterviewRoomPage() {
           setInterviewer(data.interviewer);
           setTurns(data.turns);
           setElapsedSec(data.interview.duracao_seg);
+          turnStartTimeRef.current = Date.now();
         }
       } catch (err) {
         if (!active) return;
@@ -150,15 +182,166 @@ export function InterviewRoomPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [confirmExitOpen]);
 
-  if (!authLoading && !user) {
-    return <Navigate to="/login" replace />;
-  }
-
   const currentTurn = turns[turns.length - 1] ?? null;
 
+  useEffect(() => {
+    if (!currentTurn || !interviewer || currentTurn.resposta_usuario) return;
+    if (spokenTurnIdRef.current === currentTurn.id) return;
+    spokenTurnIdRef.current = currentTurn.id;
+
+    const timer = window.setTimeout(() => {
+      tts.speak(currentTurn.pergunta_ia, interviewer.id, 0);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [currentTurn, interviewer, tts]);
+
+  const sendAnswer = useCallback(
+    async (text: string) => {
+      if (!interview || !interviewer) return;
+      const clean = text.trim();
+      if (!clean || interview.status !== 'em_andamento') return;
+
+      setActionError(null);
+      setProcessingStep('Entrevistador formulando próxima pergunta...');
+      tts.stopSpeaking();
+
+      const spentSec = turnStartTimeRef.current
+        ? Math.max(1, Math.round((Date.now() - turnStartTimeRef.current) / 1000))
+        : 10;
+
+      try {
+        const res = demoMode
+          ? submitDemoAnswer(interview.id, clean, spentSec, hintUsedThisTurn)
+          : await submitInterviewAnswer(interview.id, {
+              resposta_usuario: clean,
+              tempo_resposta_seg: spentSec,
+              dica_usada: hintUsedThisTurn,
+            });
+
+        if (!res) {
+          throw new Error('Não foi possível registrar sua resposta.');
+        }
+
+        setDraftAnswer('');
+        setHintOpen(false);
+        setActiveHint(null);
+        setHintUsedThisTurn(false);
+        turnStartTimeRef.current = Date.now();
+
+        setTurns((prev) => {
+          const updated = prev.map((t) =>
+            t.id === res.answeredTurn.id ? res.answeredTurn : t,
+          );
+          if (res.nextTurn) {
+            const nextWithHint: InterviewTurn = {
+              ...res.nextTurn,
+              dica_interna: res.replyMeta.dica_interna,
+            };
+            spokenTurnIdRef.current = nextWithHint.id;
+            tts.speak(
+              nextWithHint.pergunta_ia,
+              interviewer.id,
+              res.replyMeta.pausa_antes_seg,
+            );
+            return [...updated, nextWithHint];
+          }
+          return updated;
+        });
+
+        setInterview((prev) =>
+          prev ? { ...prev, status: res.interviewStatus } : prev,
+        );
+      } catch (err) {
+        setActionError(
+          err instanceof Error ? err.message : 'Erro ao processar sua resposta.',
+        );
+      } finally {
+        setProcessingStep(null);
+      }
+    },
+    [demoMode, hintUsedThisTurn, interview, interviewer, tts],
+  );
+
+  const handleToggleVoiceRecord = async () => {
+    if (!interview || interview.status !== 'em_andamento' || processingStep) return;
+    setActionError(null);
+
+    if (!recorder.isRecording) {
+      tts.stopSpeaking();
+      await recorder.startRecording(media.stream);
+      return;
+    }
+
+    const audioBlob = await recorder.stopRecording();
+    if (!audioBlob || audioBlob.size === 0) {
+      setActionError('Nenhum áudio capturado. Tente falar mais perto do microfone.');
+      return;
+    }
+
+    if (demoMode) {
+      setActionError(
+        'Transcrição Whisper roda no servidor com Groq. No Modo Local, digite sua resposta no painel ao lado.',
+      );
+      return;
+    }
+
+    setProcessingStep('Transcrevendo sua fala com Whisper...');
+    try {
+      const stt = await transcribeAudio(audioBlob, interview.id);
+      if (!stt.text) {
+        setActionError(
+          'Não detectei fala clara no áudio. Tente gravar novamente ou envie por texto.',
+        );
+        setProcessingStep(null);
+        return;
+      }
+      await sendAnswer(stt.text);
+    } catch (err) {
+      setProcessingStep(null);
+      setActionError(
+        err instanceof Error ? err.message : 'Falha na transcrição de áudio.',
+      );
+    }
+  };
+
+  const handleTextSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!draftAnswer.trim() || processingStep) return;
+    await sendAnswer(draftAnswer);
+  };
+
+  const handleRequestHint = async () => {
+    if (!interview || !currentTurn) return;
+    if (hintOpen && activeHint) {
+      setHintOpen(false);
+      return;
+    }
+
+    setSidePanelOpen(true);
+    setHintOpen(true);
+    setHintUsedThisTurn(true);
+    setLoadingHint(true);
+    setActionError(null);
+
+    try {
+      if (demoMode) {
+        setActiveHint(getDemoQuickHint(interview.interviewer_id, currentTurn.pergunta_ia));
+      } else {
+        const res = await requestQuickHint(interview.id);
+        setActiveHint(res.hint);
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Erro ao buscar dica rápida.');
+    } finally {
+      setLoadingHint(false);
+    }
+  };
+
   const handleConfirmExit = async () => {
+    tts.stopSpeaking();
+    recorder.cancelRecording();
     media.stopMedia();
-    if (interview) {
+    if (interview && interview.status === 'em_andamento') {
       if (demoMode) {
         updateDemoInterviewStatus(interview.id, 'cancelada', elapsedSec);
       } else {
@@ -167,6 +350,10 @@ export function InterviewRoomPage() {
     }
     navigate('/historico');
   };
+
+  if (!authLoading && !user) {
+    return <Navigate to="/login" replace />;
+  }
 
   if (loadingRoom) {
     return (
@@ -196,6 +383,8 @@ export function InterviewRoomPage() {
     );
   }
 
+  const isFinished = interview.status !== 'em_andamento';
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
       {/* Top Bar */}
@@ -210,7 +399,7 @@ export function InterviewRoomPage() {
           </h1>
           {currentTurn && (
             <span className="hidden sm:inline-block rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 text-[11px] text-zinc-400">
-              Etapa: {STAGE_LABELS[currentTurn.etapa] ?? currentTurn.etapa}
+              Turno {currentTurn.ordem} · {STAGE_LABELS[currentTurn.etapa] ?? currentTurn.etapa}
             </span>
           )}
         </div>
@@ -220,25 +409,63 @@ export function InterviewRoomPage() {
             {formatClock(elapsedSec)}
           </span>
           <span className="hidden md:inline-block text-[11px] text-zinc-500">
-            {demoMode ? 'Sessão Local' : 'Neon Sync'}
+            {demoMode ? 'Sessão Local' : 'Neon + Groq'}
           </span>
         </div>
       </header>
 
-      {/* Main Content: Meet Grid + Side Panel */}
+      {/* Main Content */}
       <div className="flex flex-1 min-h-0 overflow-hidden p-4 gap-4">
-        <div className="relative flex flex-1 flex-col min-w-0 gap-4">
+        <div className="relative flex flex-1 flex-col min-w-0 gap-3">
+          {isFinished && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm">
+              <div>
+                <p className="font-bold text-emerald-200">Entrevista encerrada!</p>
+                <p className="text-xs text-emerald-200/80">
+                  O Relatório Pós-Jogo estilo Chess.com entra na próxima etapa (Fase 5).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/historico')}
+                className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 cursor-pointer"
+              >
+                Ir para Histórico
+              </button>
+            </div>
+          )}
+
           <div className="grid flex-1 min-h-0 gap-4 md:grid-cols-2">
             {/* Tile Entrevistador */}
             <section className="relative flex flex-col items-center justify-center overflow-hidden rounded-3xl border border-zinc-800 bg-gradient-to-b from-zinc-900 to-zinc-950 p-6">
               <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/80 px-3 py-1 text-xs text-zinc-300">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                <span>{EXPRESSION_LABELS[currentTurn?.expressao_ia ?? 'neutro']}</span>
+                <span
+                  className={cn(
+                    'h-2 w-2 rounded-full',
+                    tts.isSpeaking
+                      ? 'bg-emerald-400 animate-pulse'
+                      : tts.isWaitingPause
+                        ? 'bg-amber-400 animate-pulse'
+                        : 'bg-zinc-500',
+                  )}
+                />
+                <span>
+                  {tts.isWaitingPause
+                    ? 'Silêncio estratégico...'
+                    : EXPRESSION_LABELS[currentTurn?.expressao_ia ?? 'neutro']}
+                </span>
               </div>
 
-              <div className="relative grid h-28 w-28 place-items-center rounded-full border-2 border-emerald-500/50 bg-emerald-500/10 text-emerald-300 shadow-xl shadow-emerald-950/40">
+              <div
+                className={cn(
+                  'relative grid h-28 w-28 place-items-center rounded-full border-2 bg-emerald-500/10 text-emerald-300 shadow-xl shadow-emerald-950/40 transition',
+                  tts.isSpeaking ? 'border-emerald-400 scale-105' : 'border-emerald-500/40',
+                )}
+              >
                 <UserRound size={52} />
-                <span className="absolute -inset-2 rounded-full border border-emerald-500/20 animate-ping" />
+                {tts.isSpeaking && (
+                  <span className="absolute -inset-2 rounded-full border border-emerald-400/40 animate-ping" />
+                )}
               </div>
 
               <div className="mt-4 text-center space-y-1">
@@ -270,6 +497,13 @@ export function InterviewRoomPage() {
                 </div>
               )}
 
+              {recorder.isRecording && (
+                <div className="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-rose-600/90 px-3 py-1 text-xs font-bold text-white shadow">
+                  <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+                  Gravando {formatClock(recorder.recordingSec)}
+                </div>
+              )}
+
               <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-lg bg-black/60 px-2.5 py-1 text-xs font-medium text-zinc-200 backdrop-blur">
                 {media.micEnabled ? (
                   <Mic size={13} className="text-emerald-400" />
@@ -283,20 +517,45 @@ export function InterviewRoomPage() {
 
           {/* Legendas em Tempo Real (CC) */}
           {captionsOn && currentTurn && (
-            <div className="mx-auto w-full max-w-3xl rounded-2xl border border-zinc-800 bg-zinc-900/95 px-5 py-3 text-center shadow-lg">
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-1">
-                {interviewer.nome}
-              </p>
-              <p className="text-sm leading-relaxed text-zinc-100">{currentTurn.pergunta_ia}</p>
+            <div className="mx-auto w-full max-w-3xl rounded-2xl border border-zinc-800 bg-zinc-900/95 px-5 py-3 shadow-lg flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-0.5">
+                  {interviewer.nome}
+                </p>
+                <p className="text-sm leading-relaxed text-zinc-100">{currentTurn.pergunta_ia}</p>
+              </div>
+              {tts.supported && (
+                <button
+                  type="button"
+                  onClick={() => tts.speak(currentTurn.pergunta_ia, interviewer.id, 0)}
+                  className="shrink-0 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-200 hover:bg-zinc-700 cursor-pointer"
+                >
+                  Repetir voz
+                </button>
+              )}
+            </div>
+          )}
+
+          {(actionError || recorder.recorderError || processingStep) && (
+            <div
+              className={cn(
+                'mx-auto w-full max-w-3xl rounded-xl border px-4 py-2 text-xs flex items-center gap-2',
+                processingStep
+                  ? 'border-sky-500/30 bg-sky-500/10 text-sky-200'
+                  : 'border-rose-500/30 bg-rose-500/10 text-rose-200',
+              )}
+            >
+              {processingStep && <Loader2 size={14} className="animate-spin shrink-0" />}
+              <span>{processingStep ?? actionError ?? recorder.recorderError}</span>
             </div>
           )}
         </div>
 
-        {/* Painel Lateral (Transcrição + Dica Rápida) */}
+        {/* Painel Lateral (Transcrição + Dica Rápida + Envio de Texto) */}
         {sidePanelOpen && (
           <aside className="hidden lg:flex w-80 xl:w-96 flex-col rounded-3xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
             <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
-              <h2 className="text-sm font-bold text-zinc-200">Transcrição & Apoio</h2>
+              <h2 className="text-sm font-bold text-zinc-200">Transcrição & Coach</h2>
               <button
                 type="button"
                 onClick={() => setSidePanelOpen(false)}
@@ -309,15 +568,45 @@ export function InterviewRoomPage() {
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {hintOpen && (
-                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
-                    <Lightbulb size={14} />
-                    <span>Dica Tática do Turno</span>
+                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-300">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Lightbulb size={14} />
+                      Coach Tático
+                    </span>
+                    {activeHint?.alerta_pegadinha && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] text-rose-200">
+                        <AlertTriangle size={11} />
+                        Pegadinha
+                      </span>
+                    )}
                   </div>
-                  <p className="text-xs leading-relaxed text-amber-100/90">
-                    {currentTurn?.dica_interna ??
-                      'Estruture sua resposta em Situação, Tarefa, Ação individual e Resultado mensurável.'}
-                  </p>
+
+                  {loadingHint ? (
+                    <p className="text-xs text-amber-100/80">Analisando intenção da pergunta...</p>
+                  ) : activeHint ? (
+                    <div className="space-y-2 text-xs text-amber-100/90">
+                      <p>
+                        <strong>Intenção:</strong> {activeHint.intencao_recrutador}
+                      </p>
+                      <ul className="list-disc pl-4 space-y-0.5">
+                        {activeHint.estrutura_sugerida.map((step, i) => (
+                          <li key={i}>{step}</li>
+                        ))}
+                      </ul>
+                      <p className="text-[11px] text-emerald-200">
+                        <strong>Gancho do CV:</strong> {activeHint.gancho_do_curriculo}
+                      </p>
+                      <p className="text-[11px] text-rose-200">
+                        <strong>Evite:</strong> {activeHint.evite}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-amber-100/80">
+                      {currentTurn?.dica_interna ??
+                        'Estruture sua resposta em Situação, Tarefa, Ação e Resultado.'}
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -344,25 +633,70 @@ export function InterviewRoomPage() {
               </div>
             </div>
 
-            <div className="border-t border-zinc-800 p-3.5 space-y-2 bg-zinc-950/50">
+            <form
+              onSubmit={handleTextSubmit}
+              className="border-t border-zinc-800 p-3.5 space-y-2 bg-zinc-950/60"
+            >
               <textarea
-                rows={2}
+                rows={3}
+                disabled={isFinished || Boolean(processingStep)}
                 value={draftAnswer}
                 onChange={(e) => setDraftAnswer(e.target.value)}
-                placeholder="Rascunho de resposta (STT Whisper + Groq LLM chegam na Fase 4)..."
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-200 outline-none focus:border-emerald-500 resize-none"
+                placeholder="Digite sua resposta ou use o botão Falar resposta abaixo..."
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-200 outline-none focus:border-emerald-500 resize-none disabled:opacity-50"
               />
-              <p className="text-[11px] text-zinc-500">
-                Layout da chamada pronto. Pipeline de voz ao vivo e turnos dinâmicos entram na Fase 4.
-              </p>
-            </div>
+              <button
+                type="submit"
+                disabled={isFinished || !draftAnswer.trim() || Boolean(processingStep)}
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-45 cursor-pointer"
+              >
+                <Send size={13} />
+                Enviar resposta
+              </button>
+            </form>
           </aside>
         )}
       </div>
 
       {/* Bottom Meet Controls */}
       <footer className="border-t border-zinc-800/80 bg-zinc-950 px-5 py-3.5">
-        <div className="mx-auto flex max-w-3xl items-center justify-center gap-3">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          <button
+            type="button"
+            disabled={isFinished || Boolean(processingStep)}
+            onClick={() => void handleToggleVoiceRecord()}
+            aria-label={recorder.isRecording ? 'Parar e enviar fala' : 'Falar resposta'}
+            className={cn(
+              'inline-flex h-12 items-center gap-2 rounded-full px-5 text-xs sm:text-sm font-bold transition cursor-pointer disabled:opacity-45',
+              recorder.isRecording
+                ? 'bg-rose-600 text-white hover:bg-rose-500'
+                : 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400',
+            )}
+          >
+            {recorder.isRecording ? (
+              <>
+                <Square size={15} fill="currentColor" />
+                <span>Enviar fala ({formatClock(recorder.recordingSec)})</span>
+              </>
+            ) : (
+              <>
+                <Mic size={17} />
+                <span>Falar resposta</span>
+              </>
+            )}
+          </button>
+
+          {recorder.isRecording && (
+            <button
+              type="button"
+              onClick={recorder.cancelRecording}
+              aria-label="Cancelar gravação"
+              className="grid h-12 w-12 place-items-center rounded-full border border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700 cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={media.toggleMic}
@@ -374,7 +708,7 @@ export function InterviewRoomPage() {
                 : 'border-rose-500 bg-rose-600 text-white hover:bg-rose-500',
             )}
           >
-            {media.micEnabled ? <Mic size={20} /> : <MicOff size={20} />}
+            {media.micEnabled ? <Mic size={19} /> : <MicOff size={19} />}
           </button>
 
           <button
@@ -388,7 +722,21 @@ export function InterviewRoomPage() {
                 : 'border-rose-500 bg-rose-600 text-white hover:bg-rose-500',
             )}
           >
-            {media.cameraEnabled ? <Camera size={20} /> : <CameraOff size={20} />}
+            {media.cameraEnabled ? <Camera size={19} /> : <CameraOff size={19} />}
+          </button>
+
+          <button
+            type="button"
+            onClick={tts.toggleEnabled}
+            aria-label={tts.enabled ? 'Desativar voz do entrevistador' : 'Ativar voz do entrevistador'}
+            className={cn(
+              'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
+              tts.enabled
+                ? 'border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
+                : 'border-zinc-800 bg-zinc-900 text-zinc-500',
+            )}
+          >
+            {tts.enabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
           </button>
 
           <button
@@ -402,24 +750,22 @@ export function InterviewRoomPage() {
                 : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700',
             )}
           >
-            <Captions size={20} />
+            <Captions size={19} />
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              setHintOpen((prev) => !prev);
-              setSidePanelOpen(true);
-            }}
+            disabled={isFinished}
+            onClick={() => void handleRequestHint()}
             aria-label="Pedir dica rápida"
             className={cn(
-              'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
+              'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer disabled:opacity-45',
               hintOpen
                 ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
                 : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700',
             )}
           >
-            <Lightbulb size={20} />
+            <Lightbulb size={19} />
           </button>
 
           <button
@@ -433,7 +779,7 @@ export function InterviewRoomPage() {
                 : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700',
             )}
           >
-            <MessageSquareText size={20} />
+            <MessageSquareText size={19} />
           </button>
 
           <button

@@ -4,10 +4,13 @@ import type {
   CreateInterviewPayload,
   InterviewDetail,
   InterviewerInfo,
+  InterviewStage,
   InterviewStatus,
   InterviewSummary,
   InterviewTurn,
   PersonaId,
+  QuickHintReply,
+  RespondTurnResponse,
   UserProfile,
 } from '../types/interview';
 
@@ -305,4 +308,168 @@ export function updateDemoInterviewStatus(
   nextList[idx] = { ...target, interview: updated };
   writeState({ ...state, interviews: nextList });
   return updated;
+}
+
+const DEMO_STAGE_FLOW: Array<{
+  etapa: InterviewStage;
+  expressao: AvatarExpression;
+  pausa: number;
+  followup: boolean;
+  pegadinha: boolean;
+  pergunta: (persona: PersonaId, vaga: string) => string;
+  dica: string;
+}> = [
+  {
+    etapa: 'star',
+    expressao: 'pensativo',
+    pausa: 1,
+    followup: true,
+    pegadinha: false,
+    pergunta: (p) =>
+      p === 'desafiador'
+        ? 'Isso ainda ficou amplo. Me dá um exemplo concreto de desafio técnico que VOCÊ resolveu e qual foi a métrica de resultado.'
+        : 'Interessante! Me conta de um desafio real que você enfrentou recentemente — qual era a situação e o que VOCÊ fez especificamente?',
+    dica: 'Use o método STAR completo: Situação, Tarefa, Ação individual e Resultado.',
+  },
+  {
+    etapa: 'tecnica',
+    expressao: 'neutro',
+    pausa: 1,
+    followup: false,
+    pegadinha: false,
+    pergunta: (_p, vaga) =>
+      `Pensando nos requisitos de ${vaga}, qual decisão técnica ou de arquitetura você precisou tomar recentemente e que trade-offs avaliou?`,
+    dica: 'Explique por que escolheu a solução X em vez da alternativa Y e cite o impacto prático.',
+  },
+  {
+    etapa: 'situacional',
+    expressao: 'serio',
+    pausa: 2,
+    followup: false,
+    pegadinha: false,
+    pergunta: () =>
+      'Se você identificasse no meio de uma entrega que um requisito tem uma falha que vai gerar retrabalho, como você conduziria essa conversa com o time?',
+    dica: 'Mostre comunicação transparente, dados concretos e proposta de solução.',
+  },
+  {
+    etapa: 'pegadinha',
+    expressao: 'cetico',
+    pausa: 3,
+    followup: false,
+    pegadinha: true,
+    pergunta: (p) =>
+      p === 'provocador' || p === 'desafiador'
+        ? 'Se eu ligasse para sua última liderança ou colega de projeto agora, qual ponto real ele diria que você ainda precisa melhorar?'
+        : 'Me conta uma situação em que você recebeu um feedback difícil e o que mudou no seu processo depois disso?',
+    dica: 'Evite clichês como "perfeccionismo". Cite uma melhoria real com plano de ação.',
+  },
+  {
+    etapa: 'encerramento',
+    expressao: 'sorriso',
+    pausa: 1,
+    followup: false,
+    pegadinha: false,
+    pergunta: () =>
+      'Muito bom! Chegamos ao fim das minhas perguntas. O próximo passo seria a conversa técnica final com feedback em até 5 dias úteis. Você tem alguma pergunta para mim?',
+    dica: 'Faça uma pergunta inteligente sobre os desafios do time ou métricas de sucesso da vaga.',
+  },
+];
+
+export function submitDemoAnswer(
+  interviewId: string,
+  respostaUsuario: string,
+  tempoRespostaSeg: number,
+  dicaUsada: boolean,
+): RespondTurnResponse | null {
+  const state = readState();
+  const idx = state.interviews.findIndex((item) => item.interview.id === interviewId);
+  if (idx === -1) return null;
+
+  const target = state.interviews[idx];
+  const turns = [...target.turns];
+  const lastTurn = turns[turns.length - 1];
+  if (!lastTurn) return null;
+
+  const answeredTurn: InterviewTurn = {
+    ...lastTurn,
+    resposta_usuario: respostaUsuario.trim(),
+    tempo_resposta_seg: Math.max(0, Math.round(tempoRespostaSeg)),
+    dica_usada: lastTurn.dica_usada || dicaUsada,
+  };
+  turns[turns.length - 1] = answeredTurn;
+
+  const stepIndex = Math.min(turns.length - 1, DEMO_STAGE_FLOW.length - 1);
+  const template = DEMO_STAGE_FLOW[stepIndex];
+  const isFinal = turns.length >= DEMO_STAGE_FLOW.length + 1;
+
+  let nextTurn: InterviewTurn | null = null;
+  let nextStatus = target.interview.status;
+
+  if (!isFinal) {
+    nextTurn = {
+      id: crypto.randomUUID(),
+      interview_id: interviewId,
+      ordem: lastTurn.ordem + 1,
+      etapa: template.etapa,
+      eh_followup: template.followup,
+      eh_pegadinha: template.pegadinha,
+      pergunta_ia: template.pergunta(
+        target.interview.interviewer_id,
+        target.interview.empresa_vaga,
+      ),
+      expressao_ia: template.expressao,
+      resposta_usuario: null,
+      tempo_resposta_seg: null,
+      classificacao_lance: null,
+      nota_lance: null,
+      star_componentes: null,
+      feedback_ia: null,
+      resposta_ideal: null,
+      dica_usada: false,
+      dica_interna: template.dica,
+      created_at: new Date().toISOString(),
+    };
+    turns.push(nextTurn);
+  } else {
+    nextStatus = 'avaliando';
+  }
+
+  const nextList = [...state.interviews];
+  nextList[idx] = {
+    ...target,
+    interview: { ...target.interview, status: nextStatus },
+    turns,
+  };
+  writeState({ ...state, interviews: nextList });
+
+  return {
+    answeredTurn,
+    nextTurn,
+    replyMeta: {
+      pausa_antes_seg: template.pausa,
+      encerrar_entrevista: isFinal,
+      dica_interna: template.dica,
+    },
+    interviewStatus: nextStatus,
+  };
+}
+
+export function getDemoQuickHint(
+  personaId: PersonaId,
+  perguntaAtual: string,
+): QuickHintReply {
+  const isTrap =
+    /defeito|ligar|contratar|proativo|maquiar|feedback dif/i.test(perguntaAtual);
+  return {
+    intencao_recrutador: `O entrevistador (${personaId}) quer validar evidências reais e clareza de raciocínio.`,
+    alerta_pegadinha: isTrap,
+    estrutura_sugerida: [
+      'Contextualize o cenário em até 20 segundos',
+      'Destaque qual foi a SUA decisão ou ação específica',
+      'Feche com o resultado mensurável ou aprendizado aplicado',
+    ],
+    gancho_do_curriculo:
+      'Conecte com o projeto mais próximo da vaga que você incluiu no currículo.',
+    evite: 'Evite respostas genéricas com adjetivos sem exemplos concretos.',
+  };
 }

@@ -4,6 +4,7 @@ import { query } from './db.js';
 import { PERSONAS_CATALOG, type PersonaPublicInfo } from './prompts/catalog.js';
 import { profileRoutes } from './routes/profile.js';
 import { interviewsRoutes } from './routes/interviews.js';
+import { aiRoutes } from './routes/ai.js';
 
 export const app = new Hono().basePath('/api');
 
@@ -62,6 +63,7 @@ authed.use('*', requireAuth);
 authed.get('/me', (c) => c.json({ user: c.get('user') }));
 authed.route('/profile', profileRoutes);
 authed.route('/interviews', interviewsRoutes);
+authed.route('/ai', aiRoutes);
 
 app.route('/', authed);
 

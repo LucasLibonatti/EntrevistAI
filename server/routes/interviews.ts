@@ -2,10 +2,28 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../auth.js';
 import { query, queryOne } from '../db.js';
 import {
+  checkAiDailyLimit,
+  groqChatJson,
+  hasGroqKey,
+  logAiUsage,
+  type ChatMessage,
+} from '../lib/groq.js';
+import {
   buildOpeningTurn,
+  isValidPersonaId,
+  isValidSeniorityLevel,
   isValidUuid,
   validateCreateInterviewInput,
 } from '../lib/validation.js';
+import {
+  DEFAULT_TARGET_TURNS,
+  getFallbackPersonaSystemPrompt,
+  normalizeInterviewerReply,
+  normalizeQuickHintReply,
+  renderPersonaPrompt,
+  renderQuickHintPrompt,
+  suggestStageForTurn,
+} from '../prompts/builders.js';
 import { PERSONAS_CATALOG, type PersonaPublicInfo } from '../prompts/catalog.js';
 
 interface InterviewRow {
@@ -230,4 +248,255 @@ interviewsRoutes.patch('/:id/status', async (c) => {
   }
 
   return c.json({ interview });
+});
+
+interviewsRoutes.post('/:id/respond', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  if (!isValidUuid(id)) {
+    return c.json({ error: 'Identificador de entrevista inválido.' }, 400);
+  }
+
+  if (!hasGroqKey()) {
+    return c.json(
+      { error: 'IA conversacional indisponível: GROQ_API_KEY não configurada no servidor.' },
+      503,
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: 'JSON inválido.' }, 400);
+  }
+
+  const raw = (body ?? {}) as Record<string, unknown>;
+  const answer =
+    typeof raw.resposta_usuario === 'string' ? raw.resposta_usuario.trim() : '';
+  if (answer.length < 1 || answer.length > 8000) {
+    return c.json(
+      { error: 'A resposta deve ter entre 1 e 8.000 caracteres.' },
+      400,
+    );
+  }
+
+  const tempoRespostaSeg =
+    typeof raw.tempo_resposta_seg === 'number' && Number.isFinite(raw.tempo_resposta_seg)
+      ? Math.max(0, Math.round(raw.tempo_resposta_seg))
+      : null;
+  const dicaUsada = Boolean(raw.dica_usada);
+
+  const limitCheck = await checkAiDailyLimit(user.id);
+  if (!limitCheck.allowed) {
+    return c.json(
+      {
+        error: `Limite diário de interações de IA atingido (${limitCheck.used}/${limitCheck.limit}).`,
+      },
+      429,
+    );
+  }
+
+  const interview = await queryOne<InterviewRow>(
+    `select * from public.interviews where id = $1 and user_id = $2`,
+    [id, user.id],
+  );
+  if (!interview) {
+    return c.json({ error: 'Entrevista não encontrada.' }, 404);
+  }
+  if (interview.status !== 'em_andamento') {
+    return c.json({ error: 'Esta entrevista não está mais em andamento.' }, 400);
+  }
+
+  const turns = await query<TurnRow>(
+    `select * from public.interview_turns
+     where interview_id = $1
+     order by ordem asc`,
+    [interview.id],
+  );
+  if (turns.length === 0) {
+    return c.json({ error: 'Nenhum turno inicial encontrado para esta entrevista.' }, 500);
+  }
+
+  const currentTurn = turns[turns.length - 1];
+  const answeredTurn = await queryOne<TurnRow>(
+    `update public.interview_turns
+     set
+       resposta_usuario = $2,
+       tempo_resposta_seg = coalesce($3, tempo_resposta_seg),
+       dica_usada = dica_usada or $4
+     where id = $1
+     returning *`,
+    [currentTurn.id, answer, tempoRespostaSeg, dicaUsada],
+  );
+
+  const personaId = isValidPersonaId(interview.interviewer_id)
+    ? interview.interviewer_id
+    : 'calmo';
+  const nivel = isValidSeniorityLevel(interview.nivel) ? interview.nivel : 'junior';
+
+  const interviewerRow = await queryOne<{ system_prompt: string }>(
+    `select system_prompt from public.interviewers where id = $1`,
+    [personaId],
+  );
+  const promptTemplate =
+    interviewerRow?.system_prompt || getFallbackPersonaSystemPrompt(personaId);
+
+  const nextOrdem = currentTurn.ordem + 1;
+  const fallbackStage = suggestStageForTurn(nextOrdem, DEFAULT_TARGET_TURNS, personaId);
+
+  const systemContent = renderPersonaPrompt(promptTemplate, {
+    candidatoNome: user.name,
+    empresaVaga: interview.empresa_vaga,
+    nivel,
+    descricaoVaga: interview.descricao_vaga,
+    curriculoUsado: interview.curriculo_usado,
+    turnoAtual: nextOrdem,
+    totalTurnosAlvo: DEFAULT_TARGET_TURNS,
+    etapaSugerida: fallbackStage,
+  });
+
+  const messages: ChatMessage[] = [{ role: 'system', content: systemContent }];
+  for (const t of turns) {
+    messages.push({ role: 'assistant', content: t.pergunta_ia });
+    const resp = t.id === currentTurn.id ? answer : t.resposta_usuario;
+    if (resp) {
+      messages.push({ role: 'user', content: resp });
+    }
+  }
+
+  try {
+    const aiResult = await groqChatJson<Record<string, unknown>>(messages, {
+      temperature: 0.6,
+      maxTokens: 500,
+    });
+    const reply = normalizeInterviewerReply(aiResult.data, fallbackStage);
+    const shouldEnd = reply.encerrar_entrevista || nextOrdem > DEFAULT_TARGET_TURNS + 2;
+
+    const nextTurn = await queryOne<TurnRow>(
+      `insert into public.interview_turns (
+         interview_id, ordem, etapa, eh_followup, eh_pegadinha, pergunta_ia, expressao_ia
+       ) values ($1, $2, $3, $4, $5, $6, $7)
+       returning *`,
+      [
+        interview.id,
+        nextOrdem,
+        reply.etapa,
+        reply.eh_followup,
+        reply.eh_pegadinha,
+        reply.fala,
+        reply.expressao,
+      ],
+    );
+
+    let nextStatus = interview.status;
+    if (shouldEnd) {
+      nextStatus = 'avaliando';
+      await queryOne(
+        `update public.interviews set status = 'avaliando' where id = $1`,
+        [interview.id],
+      );
+    }
+
+    await logAiUsage({
+      userId: user.id,
+      interviewId: interview.id,
+      action: 'chat',
+      model: aiResult.model,
+      tokensUsed: aiResult.tokensUsed,
+    });
+
+    return c.json({
+      answeredTurn: answeredTurn ?? { ...currentTurn, resposta_usuario: answer },
+      nextTurn,
+      replyMeta: {
+        pausa_antes_seg: reply.pausa_antes_seg,
+        encerrar_entrevista: shouldEnd,
+        dica_interna: reply.dica_interna,
+      },
+      interviewStatus: nextStatus,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erro ao gerar próxima pergunta.';
+    return c.json({ error: message }, 502);
+  }
+});
+
+interviewsRoutes.post('/:id/hint', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  if (!isValidUuid(id)) {
+    return c.json({ error: 'Identificador de entrevista inválido.' }, 400);
+  }
+
+  if (!hasGroqKey()) {
+    return c.json(
+      { error: 'Dica rápida indisponível: GROQ_API_KEY não configurada no servidor.' },
+      503,
+    );
+  }
+
+  const limitCheck = await checkAiDailyLimit(user.id);
+  if (!limitCheck.allowed) {
+    return c.json(
+      { error: `Limite diário de IA atingido (${limitCheck.used}/${limitCheck.limit}).` },
+      429,
+    );
+  }
+
+  const interview = await queryOne<InterviewRow>(
+    `select * from public.interviews where id = $1 and user_id = $2`,
+    [id, user.id],
+  );
+  if (!interview) {
+    return c.json({ error: 'Entrevista não encontrada.' }, 404);
+  }
+
+  const currentTurn = await queryOne<TurnRow>(
+    `select * from public.interview_turns
+     where interview_id = $1
+     order by ordem desc
+     limit 1`,
+    [interview.id],
+  );
+  if (!currentTurn) {
+    return c.json({ error: 'Nenhum turno ativo encontrado.' }, 404);
+  }
+
+  await queryOne(`update public.interview_turns set dica_usada = true where id = $1`, [
+    currentTurn.id,
+  ]);
+
+  const personaId = isValidPersonaId(interview.interviewer_id)
+    ? interview.interviewer_id
+    : 'calmo';
+
+  const hintPrompt = renderQuickHintPrompt({
+    personaId,
+    empresaVaga: interview.empresa_vaga,
+    descricaoVaga: interview.descricao_vaga,
+    curriculoUsado: interview.curriculo_usado,
+    perguntaAtual: currentTurn.pergunta_ia,
+  });
+
+  try {
+    const aiResult = await groqChatJson<Record<string, unknown>>(
+      [{ role: 'system', content: hintPrompt }],
+      { temperature: 0.3, maxTokens: 320 },
+    );
+    const hint = normalizeQuickHintReply(aiResult.data);
+
+    await logAiUsage({
+      userId: user.id,
+      interviewId: interview.id,
+      action: 'hint',
+      model: aiResult.model,
+      tokensUsed: aiResult.tokensUsed,
+    });
+
+    return c.json({ hint });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erro ao gerar dica rápida.';
+    return c.json({ error: message }, 502);
+  }
 });
