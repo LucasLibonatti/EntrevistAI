@@ -1,4 +1,4 @@
-import { EdgeTTS } from '@travisvn/edge-tts';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import type { PersonaId } from '../prompts/catalog.js';
 import { stripSpeechArtifacts } from '../prompts/builders.js';
 import { groqTranscribeAudio, hasGroqKey } from './groq.js';
@@ -65,25 +65,32 @@ export async function synthesizeWithEdge(
   }
 
   const cfg = EDGE_VOICE_BY_PERSONA[personaId] ?? EDGE_VOICE_BY_PERSONA.calmo;
-  const tts = new EdgeTTS(cleanText, cfg.voice, {
-    rate: cfg.rate,
-    pitch: cfg.pitch,
-    volume: '+0%',
-  });
+  const tts = new MsEdgeTTS();
+  try {
+    await tts.setMetadata(cfg.voice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(cleanText, {
+      rate: cfg.rate,
+      pitch: cfg.pitch,
+    });
 
-  const result = await tts.synthesize();
-  const buffer = await result.audio.arrayBuffer();
-  const audio = new Uint8Array(buffer);
-  if (audio.byteLength === 0) {
-    throw new Error('Edge TTS retornou áudio vazio.');
+    const chunks: Buffer[] = [];
+    for await (const chunk of audioStream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array));
+    }
+    const audio = new Uint8Array(Buffer.concat(chunks));
+    if (audio.byteLength === 0) {
+      throw new Error('Edge TTS retornou áudio vazio.');
+    }
+
+    return {
+      audio,
+      contentType: 'audio/mpeg',
+      provider: 'edge',
+      voice: cfg.voice,
+    };
+  } finally {
+    tts.close();
   }
-
-  return {
-    audio,
-    contentType: 'audio/mpeg',
-    provider: 'edge',
-    voice: cfg.voice,
-  };
 }
 
 export async function synthesizeSpeech(

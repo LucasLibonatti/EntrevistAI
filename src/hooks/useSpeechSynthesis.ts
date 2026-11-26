@@ -72,44 +72,78 @@ export function useSpeechSynthesis() {
     (text: string, personaId: PersonaId) => {
       if (!browserSupported || !text.trim()) return;
 
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'pt-BR';
-
-      const voices = window.speechSynthesis.getVoices();
-      const ptVoice =
+      const pickBrazilianVoice = (voices: SpeechSynthesisVoice[]) =>
+        voices.find(
+          (v) =>
+            v.lang.toLowerCase() === 'pt-br' &&
+            /microsoft|francisca|antonio|maria|daniel/i.test(v.name),
+        ) ??
         voices.find((v) => v.lang.toLowerCase() === 'pt-br') ??
         voices.find((v) => v.lang.toLowerCase().startsWith('pt'));
-      if (ptVoice) utterance.voice = ptVoice;
 
-      const profile = PERSONA_VOICE_PROFILES[personaId] ?? PERSONA_VOICE_PROFILES.calmo;
-      utterance.rate = profile.rate;
-      utterance.pitch = profile.pitch;
+      const runUtterance = (voices: SpeechSynthesisVoice[]) => {
+        if (!mountedRef.current) return;
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = 'pt-BR';
 
-      utterance.onstart = () => {
-        if (mountedRef.current) {
-          setActiveProvider('browser');
-          setIsWaitingPause(false);
-          setIsSpeaking(true);
-          setSpeechPulse((p) => p + 1);
+        const ptVoice = pickBrazilianVoice(voices);
+        if (ptVoice) utterance.voice = ptVoice;
+
+        const profile = PERSONA_VOICE_PROFILES[personaId] ?? PERSONA_VOICE_PROFILES.calmo;
+        utterance.rate = profile.rate;
+        utterance.pitch = profile.pitch;
+
+        utterance.onstart = () => {
+          if (mountedRef.current) {
+            setActiveProvider('browser');
+            setIsWaitingPause(false);
+            setIsSpeaking(true);
+            setSpeechPulse((p) => p + 1);
+          }
+        };
+        utterance.onboundary = () => {
+          if (mountedRef.current) {
+            setSpeechPulse((p) => p + 1);
+          }
+        };
+        utterance.onend = () => {
+          if (mountedRef.current) setIsSpeaking(false);
+        };
+        utterance.onerror = () => {
+          if (mountedRef.current) {
+            setIsWaitingPause(false);
+            setIsSpeaking(false);
+          }
+        };
+
+        window.speechSynthesis.speak(utterance);
+      };
+
+      const initialVoices = window.speechSynthesis.getVoices();
+      if (initialVoices.length > 0) {
+        runUtterance(initialVoices);
+        return;
+      }
+
+      let spoken = false;
+      const onChanged = () => {
+        if (spoken) return;
+        const loaded = window.speechSynthesis.getVoices();
+        if (loaded.length > 0) {
+          spoken = true;
+          window.speechSynthesis.removeEventListener('voiceschanged', onChanged);
+          runUtterance(loaded);
         }
       };
-      utterance.onboundary = () => {
-        if (mountedRef.current) {
-          setSpeechPulse((p) => p + 1);
+      window.speechSynthesis.addEventListener('voiceschanged', onChanged);
+      window.setTimeout(() => {
+        if (!spoken) {
+          spoken = true;
+          window.speechSynthesis.removeEventListener('voiceschanged', onChanged);
+          runUtterance(window.speechSynthesis.getVoices());
         }
-      };
-      utterance.onend = () => {
-        if (mountedRef.current) setIsSpeaking(false);
-      };
-      utterance.onerror = () => {
-        if (mountedRef.current) {
-          setIsWaitingPause(false);
-          setIsSpeaking(false);
-        }
-      };
-
-      window.speechSynthesis.speak(utterance);
+      }, 400);
     },
     [browserSupported],
   );
