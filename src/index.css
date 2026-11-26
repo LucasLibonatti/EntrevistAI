@@ -10,3 +10,15 @@
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   }
 }
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #18181b !important;
+  }
+
+  header,
+  nav {
+    display: none !important;
+  }
+}

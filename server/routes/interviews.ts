@@ -24,7 +24,15 @@ import {
   renderQuickHintPrompt,
   suggestStageForTurn,
 } from '../prompts/builders.js';
-import { PERSONAS_CATALOG, type PersonaPublicInfo } from '../prompts/catalog.js';
+import {
+  normalizeEvaluationResult,
+  renderEvaluatorPrompt,
+} from '../prompts/evaluator.js';
+import {
+  PERSONAS_CATALOG,
+  type InterviewStage,
+  type PersonaPublicInfo,
+} from '../prompts/catalog.js';
 
 interface InterviewRow {
   id: string;
@@ -497,6 +505,194 @@ interviewsRoutes.post('/:id/hint', async (c) => {
     return c.json({ hint });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Erro ao gerar dica rápida.';
+    return c.json({ error: message }, 502);
+  }
+});
+
+interviewsRoutes.post('/:id/evaluate', async (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  if (!isValidUuid(id)) {
+    return c.json({ error: 'Identificador de entrevista inválido.' }, 400);
+  }
+
+  let body: Record<string, unknown> = {};
+  try {
+    const parsedBody = await c.req.json();
+    if (parsedBody && typeof parsedBody === 'object') {
+      body = parsedBody as Record<string, unknown>;
+    }
+  } catch {
+    body = {};
+  }
+
+  const interview = await queryOne<InterviewRow>(
+    `select * from public.interviews where id = $1 and user_id = $2`,
+    [id, user.id],
+  );
+  if (!interview) {
+    return c.json({ error: 'Entrevista não encontrada.' }, 404);
+  }
+
+  const interviewer =
+    (await queryOne<PersonaPublicInfo>(
+      `select id, nome, personalidade, titulo, nivel_pressao, descricao,
+              avatar_url, voice_id, perguntas_por_hora_min, perguntas_por_hora_max,
+              silencio_estrategico_seg
+       from public.interviewers
+       where id = $1`,
+      [interview.interviewer_id],
+    )) ?? PERSONAS_CATALOG.find((p) => p.id === interview.interviewer_id)!;
+
+  const existingTurns = await query<TurnRow>(
+    `select * from public.interview_turns
+     where interview_id = $1
+     order by ordem asc`,
+    [interview.id],
+  );
+
+  if (interview.status === 'concluida' && interview.score_precisao !== null) {
+    return c.json({ interview, interviewer, turns: existingTurns });
+  }
+
+  const answeredTurns = existingTurns.filter(
+    (t) => typeof t.resposta_usuario === 'string' && t.resposta_usuario.trim().length > 0,
+  );
+  if (answeredTurns.length === 0) {
+    return c.json(
+      { error: 'Responda pelo menos uma pergunta antes de gerar o relatório pós-jogo.' },
+      400,
+    );
+  }
+
+  if (!hasGroqKey()) {
+    return c.json(
+      { error: 'Avaliador indisponível: GROQ_API_KEY não configurada no servidor.' },
+      503,
+    );
+  }
+
+  const limitCheck = await checkAiDailyLimit(user.id);
+  if (!limitCheck.allowed) {
+    return c.json(
+      { error: `Limite diário de IA atingido (${limitCheck.used}/${limitCheck.limit}).` },
+      429,
+    );
+  }
+
+  const duracaoSeg =
+    typeof body.duracao_seg === 'number' && Number.isFinite(body.duracao_seg)
+      ? Math.max(interview.duracao_seg, Math.round(body.duracao_seg))
+      : interview.duracao_seg;
+
+  await queryOne(
+    `update public.interviews set status = 'avaliando' where id = $1`,
+    [interview.id],
+  );
+
+  const personaId = isValidPersonaId(interview.interviewer_id)
+    ? interview.interviewer_id
+    : 'calmo';
+  const nivel = isValidSeniorityLevel(interview.nivel) ? interview.nivel : 'junior';
+
+  const systemPrompt = renderEvaluatorPrompt({
+    candidatoNome: user.name,
+    empresaVaga: interview.empresa_vaga,
+    nivel,
+    personaId,
+    descricaoVaga: interview.descricao_vaga,
+    curriculoUsado: interview.curriculo_usado,
+  });
+
+  const transcriptText = answeredTurns
+    .map(
+      (t) =>
+        `[Turno ${t.ordem} | Etapa: ${t.etapa} | Follow-up: ${t.eh_followup ? 'sim' : 'não'} | Pegadinha: ${t.eh_pegadinha ? 'sim' : 'não'}]\nPergunta: ${t.pergunta_ia}\nResposta do Candidato: ${t.resposta_usuario}`,
+    )
+    .join('\n\n---\n\n');
+
+  try {
+    const aiResult = await groqChatJson<Record<string, unknown>>(
+      [
+        { role: 'system', content: systemPrompt },
+        {
+          role: 'user',
+          content: `Avalie os seguintes turnos da entrevista e retorne o JSON estruturado:\n\n${transcriptText}`,
+        },
+      ],
+      { temperature: 0.25, maxTokens: 2000 },
+    );
+
+    const normalized = normalizeEvaluationResult(
+      aiResult.data,
+      answeredTurns.map((t) => ({
+        ordem: t.ordem,
+        etapa: t.etapa as InterviewStage,
+      })),
+    );
+
+    for (const evaluated of normalized.turnos) {
+      await queryOne(
+        `update public.interview_turns
+         set
+           classificacao_lance = $3,
+           nota_lance = $4,
+           star_componentes = $5::jsonb,
+           feedback_ia = $6,
+           resposta_ideal = $7
+         where interview_id = $1 and ordem = $2`,
+        [
+          interview.id,
+          evaluated.ordem,
+          evaluated.classificacao_lance,
+          evaluated.nota_lance,
+          JSON.stringify(evaluated.star_componentes),
+          evaluated.feedback_ia,
+          evaluated.resposta_ideal,
+        ],
+      );
+    }
+
+    await queryOne(
+      `select * from public.finalize_interview(
+         $1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8
+       )`,
+      [
+        user.id,
+        interview.id,
+        normalized.score_precisao,
+        normalized.resumo_geral,
+        JSON.stringify(normalized.pontos_fortes),
+        JSON.stringify(normalized.pontos_melhoria),
+        JSON.stringify(normalized.metricas_lances),
+        duracaoSeg,
+      ],
+    );
+
+    await logAiUsage({
+      userId: user.id,
+      interviewId: interview.id,
+      action: 'evaluate',
+      model: aiResult.model,
+      tokensUsed: aiResult.tokensUsed,
+    });
+
+    const updatedInterview = await queryOne<InterviewRow>(
+      `select * from public.interviews where id = $1 and user_id = $2`,
+      [interview.id, user.id],
+    );
+    const updatedTurns = await query<TurnRow>(
+      `select * from public.interview_turns where interview_id = $1 order by ordem asc`,
+      [interview.id],
+    );
+
+    return c.json({
+      interview: updatedInterview ?? interview,
+      interviewer,
+      turns: updatedTurns,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Erro ao gerar relatório.';
     return c.json({ error: message }, 502);
   }
 });

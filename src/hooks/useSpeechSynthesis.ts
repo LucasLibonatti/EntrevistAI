@@ -17,6 +17,7 @@ export function useSpeechSynthesis() {
   const [enabled, setEnabled] = useState(true);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isWaitingPause, setIsWaitingPause] = useState(false);
+  const [speechPulse, setSpeechPulse] = useState(0);
 
   const pauseTimerRef = useRef<number | null>(null);
   const mountedRef = useRef(true);
@@ -57,6 +58,12 @@ export function useSpeechSynthesis() {
         if (mountedRef.current) {
           setIsWaitingPause(false);
           setIsSpeaking(true);
+          setSpeechPulse((p) => p + 1);
+        }
+      };
+      utterance.onboundary = () => {
+        if (mountedRef.current) {
+          setSpeechPulse((p) => p + 1);
         }
       };
       utterance.onend = () => {
@@ -121,6 +128,7 @@ export function useSpeechSynthesis() {
     enabled,
     isSpeaking,
     isWaitingPause,
+    speechPulse,
     toggleEnabled,
     speak,
     stopSpeaking,

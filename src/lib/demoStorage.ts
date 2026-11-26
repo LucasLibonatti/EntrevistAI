@@ -8,6 +8,7 @@ import type {
   InterviewStatus,
   InterviewSummary,
   InterviewTurn,
+  MoveClassification,
   PersonaId,
   QuickHintReply,
   RespondTurnResponse,
@@ -472,4 +473,121 @@ export function getDemoQuickHint(
       'Conecte com o projeto mais próximo da vaga que você incluiu no currículo.',
     evite: 'Evite respostas genéricas com adjetivos sem exemplos concretos.',
   };
+}
+
+function demoClassificationFromNote(nota: number): MoveClassification {
+  if (nota >= 95) return 'brilhante';
+  if (nota >= 82) return 'excelente';
+  if (nota >= 65) return 'bom';
+  if (nota >= 40) return 'imprecisao';
+  return 'capivarada';
+}
+
+export function evaluateDemoInterview(
+  interviewId: string,
+  duracaoSeg: number,
+): StoredInterviewRecord | null {
+  const state = readState();
+  const idx = state.interviews.findIndex((item) => item.interview.id === interviewId);
+  if (idx === -1) return null;
+
+  const target = state.interviews[idx];
+  const answeredCount = target.turns.filter(
+    (t) => typeof t.resposta_usuario === 'string' && t.resposta_usuario.trim().length > 0,
+  ).length;
+  if (answeredCount === 0) return null;
+
+  const metrics: Record<MoveClassification, number> = {
+    brilhante: 0,
+    excelente: 0,
+    bom: 0,
+    imprecisao: 0,
+    capivarada: 0,
+  };
+
+  let weightedSum = 0;
+  let totalWeight = 0;
+
+  const evaluatedTurns = target.turns.map((turn) => {
+    const answer = turn.resposta_usuario?.trim() ?? '';
+    if (!answer) return turn;
+
+    const hasNumbers = /\d+|%|hora|dia|semana|m[eê]s|r\$/i.test(answer);
+    const hasAction = /\b(eu|criei|implementei|resolvi|refatorei|migrei|liderei|estruturei)\b/i.test(
+      answer,
+    );
+    const wordCount = answer.split(/\s+/).filter(Boolean).length;
+    const isRedFlag = /odeio|chefe t[oó]xico|perfeccionismo|nunca errei/i.test(answer);
+
+    let nota = 68;
+    if (wordCount >= 35) nota += 12;
+    else if (wordCount < 12) nota -= 20;
+    if (hasAction) nota += 8;
+    if (hasNumbers) nota += 9;
+    if (isRedFlag) nota = 32;
+    nota = Math.max(0, Math.min(100, nota));
+
+    const classificacao = demoClassificationFromNote(nota);
+    metrics[classificacao] += 1;
+
+    const weight =
+      turn.etapa === 'abertura' || turn.etapa === 'encerramento'
+        ? 0.7
+        : turn.etapa === 'trajetoria'
+          ? 1.0
+          : 1.2;
+    weightedSum += nota * weight;
+    totalWeight += weight;
+
+    return {
+      ...turn,
+      classificacao_lance: classificacao,
+      nota_lance: nota,
+      star_componentes: {
+        s: wordCount >= 12,
+        t: wordCount >= 18,
+        a: hasAction,
+        r: hasNumbers,
+      },
+      feedback_ia: isRedFlag
+        ? 'Evite clichês como "perfeccionismo" ou críticas pessoais. Foque em fatos objetivos e ações de melhoria.'
+        : hasNumbers && hasAction
+          ? 'Boa estrutura! Você deixou claro seu protagonismo individual e trouxe evidência concreta.'
+          : 'Resposta coerente, mas pode evoluir ao quantificar o resultado final e destacar exatamente o que você executou.',
+      resposta_ideal:
+        'No projeto citado no meu currículo, eu identifiquei o gargalo principal, implementei a solução técnica passo a passo e alcancei [sua métrica real aqui].',
+    };
+  });
+
+  const scorePrecisao =
+    totalWeight > 0 ? Math.round((weightedSum / totalWeight) * 100) / 100 : 0;
+
+  const updatedInterview: InterviewDetail = {
+    ...target.interview,
+    status: 'concluida',
+    score_precisao: scorePrecisao,
+    resumo_geral: `Análise concluída no Modo Local com ${scorePrecisao}% de precisão para ${target.interview.empresa_vaga}.`,
+    pontos_fortes: [
+      'Participação ativa ao longo dos turnos com foco na vaga alvo.',
+      'Estruturação inicial alinhada ao contexto do currículo.',
+    ],
+    pontos_melhoria: [
+      'Reforçar o R (Resultado) com métricas concretas em respostas STAR.',
+      'Conectar cada decisão técnica aos trade-offs da arquitetura.',
+    ],
+    metricas_lances: metrics,
+    duracao_seg: Math.max(target.interview.duracao_seg, Math.round(duracaoSeg)),
+    finished_at: target.interview.finished_at ?? new Date().toISOString(),
+  };
+
+  const updatedRecord: StoredInterviewRecord = {
+    ...target,
+    interview: updatedInterview,
+    turns: evaluatedTurns,
+  };
+
+  const nextList = [...state.interviews];
+  nextList[idx] = updatedRecord;
+  writeState({ ...state, interviews: nextList });
+  return updatedRecord;
 }

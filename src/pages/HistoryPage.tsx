@@ -163,12 +163,21 @@ export function HistoryPage() {
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    {(item.status === 'concluida' || item.status === 'avaliando') && (
+                      <Link
+                        to={`/relatorio/${item.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
+                      >
+                        <Trophy size={13} />
+                        Ver Relatório
+                      </Link>
+                    )}
                     <Link
                       to={`/entrevista/${item.id}`}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700"
                     >
                       <Play size={13} />
-                      Abrir sala
+                      {item.status === 'em_andamento' ? 'Continuar sala' : 'Abrir sala'}
                     </Link>
                   </div>
                 </article>

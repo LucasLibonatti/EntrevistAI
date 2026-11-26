@@ -4,6 +4,7 @@ import {
   Camera,
   CameraOff,
   Captions,
+  Crown,
   Lightbulb,
   Loader2,
   MessageSquareText,
@@ -13,17 +14,20 @@ import {
   Send,
   Sparkles,
   Square,
-  UserRound,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { InterviewerAvatar } from '../components/InterviewerAvatar';
 import { useAuth } from '../context/authContext';
+import { useToast } from '../context/toastContext';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { useMediaPreview } from '../hooks/useMediaPreview';
 import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import {
+  evaluateInterview,
   fetchInterviewById,
   requestQuickHint,
   submitInterviewAnswer,
@@ -32,6 +36,7 @@ import {
 } from '../lib/api';
 import { cn } from '../lib/cn';
 import {
+  evaluateDemoInterview,
   getDemoInterview,
   getDemoQuickHint,
   submitDemoAnswer,
@@ -89,6 +94,7 @@ export function InterviewRoomPage() {
   });
   const recorder = useVoiceRecorder();
   const tts = useSpeechSynthesis();
+  const toast = useToast();
 
   const [interview, setInterview] = useState<InterviewDetail | null>(null);
   const [interviewer, setInterviewer] = useState<InterviewerInfo | null>(null);
@@ -97,7 +103,9 @@ export function InterviewRoomPage() {
   const [roomError, setRoomError] = useState<string | null>(null);
 
   const [captionsOn, setCaptionsOn] = useState(true);
-  const [sidePanelOpen, setSidePanelOpen] = useState(true);
+  const [sidePanelOpen, setSidePanelOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
   const [hintOpen, setHintOpen] = useState(false);
   const [activeHint, setActiveHint] = useState<QuickHintReply | null>(null);
   const [loadingHint, setLoadingHint] = useState(false);
@@ -110,9 +118,11 @@ export function InterviewRoomPage() {
   const [actionError, setActionError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const exitCancelBtnRef = useRef<HTMLButtonElement | null>(null);
+  const exitDialogRef = useRef<HTMLDivElement | null>(null);
   const turnStartTimeRef = useRef<number>(0);
   const spokenTurnIdRef = useRef<string | null>(null);
+
+  useFocusTrap(confirmExitOpen, exitDialogRef, () => setConfirmExitOpen(false));
 
   useEffect(() => {
     const el = videoRef.current;
@@ -168,19 +178,6 @@ export function InterviewRoomPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [interview]);
-
-  useEffect(() => {
-    if (!confirmExitOpen) return;
-    exitCancelBtnRef.current?.focus();
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setConfirmExitOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmExitOpen]);
 
   const currentTurn = turns[turns.length - 1] ?? null;
 
@@ -337,6 +334,34 @@ export function InterviewRoomPage() {
     }
   };
 
+  const hasAnsweredTurns = turns.some(
+    (t) => typeof t.resposta_usuario === 'string' && t.resposta_usuario.trim().length > 0,
+  );
+
+  const handleFinishAndEvaluate = async () => {
+    if (!interview) return;
+    tts.stopSpeaking();
+    recorder.cancelRecording();
+    media.stopMedia();
+    setConfirmExitOpen(false);
+    setProcessingStep('Gerando análise pós-jogo estilo Chess.com...');
+
+    try {
+      if (demoMode) {
+        evaluateDemoInterview(interview.id, elapsedSec);
+      } else {
+        await evaluateInterview(interview.id, elapsedSec);
+      }
+      toast.success('Relatório pós-jogo gerado!');
+      navigate(`/relatorio/${interview.id}`);
+    } catch (err) {
+      setProcessingStep(null);
+      const msg = err instanceof Error ? err.message : 'Erro ao gerar relatório.';
+      setActionError(msg);
+      toast.error(msg);
+    }
+  };
+
   const handleConfirmExit = async () => {
     tts.stopSpeaking();
     recorder.cancelRecording();
@@ -420,18 +445,30 @@ export function InterviewRoomPage() {
           {isFinished && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm">
               <div>
-                <p className="font-bold text-emerald-200">Entrevista encerrada!</p>
+                <p className="font-bold text-emerald-200">Entrevista finalizada!</p>
                 <p className="text-xs text-emerald-200/80">
-                  O Relatório Pós-Jogo estilo Chess.com entra na próxima etapa (Fase 5).
+                  Confira seu Score de Precisão e a Melhor Jogada Sugerida no relatório Chess.com.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate('/historico')}
-                className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 cursor-pointer"
-              >
-                Ir para Histórico
-              </button>
+              <div className="flex items-center gap-2">
+                {hasAnsweredTurns && (
+                  <button
+                    type="button"
+                    onClick={() => void handleFinishAndEvaluate()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 cursor-pointer"
+                  >
+                    <Crown size={14} />
+                    Ver Relatório Chess.com
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => navigate('/historico')}
+                  className="rounded-xl border border-emerald-500/40 px-3 py-2 text-xs font-semibold text-emerald-200 cursor-pointer"
+                >
+                  Histórico
+                </button>
+              </div>
             </div>
           )}
 
@@ -456,19 +493,15 @@ export function InterviewRoomPage() {
                 </span>
               </div>
 
-              <div
-                className={cn(
-                  'relative grid h-28 w-28 place-items-center rounded-full border-2 bg-emerald-500/10 text-emerald-300 shadow-xl shadow-emerald-950/40 transition',
-                  tts.isSpeaking ? 'border-emerald-400 scale-105' : 'border-emerald-500/40',
-                )}
-              >
-                <UserRound size={52} />
-                {tts.isSpeaking && (
-                  <span className="absolute -inset-2 rounded-full border border-emerald-400/40 animate-ping" />
-                )}
-              </div>
+              <InterviewerAvatar
+                personaId={interviewer.id}
+                expression={currentTurn?.expressao_ia ?? 'neutro'}
+                isSpeaking={tts.isSpeaking}
+                isWaitingPause={tts.isWaitingPause}
+                speechPulse={tts.speechPulse}
+              />
 
-              <div className="mt-4 text-center space-y-1">
+              <div className="mt-3 text-center space-y-1">
                 <p className="text-lg font-bold text-zinc-100">{interviewer.nome}</p>
                 <p className="text-xs text-zinc-400">{interviewer.titulo}</p>
               </div>
@@ -551,9 +584,16 @@ export function InterviewRoomPage() {
           )}
         </div>
 
-        {/* Painel Lateral (Transcrição + Dica Rápida + Envio de Texto) */}
+        {/* Painel Lateral (Desktop fixo + Mobile Drawer) */}
         {sidePanelOpen && (
-          <aside className="hidden lg:flex w-80 xl:w-96 flex-col rounded-3xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+          <div
+            className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+            onClick={() => setSidePanelOpen(false)}
+            aria-hidden="true"
+          />
+        )}
+        {sidePanelOpen && (
+          <aside className="fixed inset-y-0 right-0 z-50 flex w-80 max-w-[90vw] flex-col border-l border-zinc-800 bg-zinc-900 shadow-2xl lg:static lg:z-auto lg:w-80 xl:w-96 lg:rounded-3xl lg:border lg:bg-zinc-900/60 overflow-hidden">
             <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
               <h2 className="text-sm font-bold text-zinc-200">Transcrição & Coach</h2>
               <button
@@ -773,7 +813,7 @@ export function InterviewRoomPage() {
             onClick={() => setSidePanelOpen((prev) => !prev)}
             aria-label="Alternar painel de transcrição"
             className={cn(
-              'hidden lg:grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
+              'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
               sidePanelOpen
                 ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
                 : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700',
@@ -802,16 +842,20 @@ export function InterviewRoomPage() {
           aria-labelledby="exit-dialog-title"
           className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm"
         >
-          <div className="w-full max-w-sm rounded-3xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl space-y-4">
+          <div
+            ref={exitDialogRef}
+            className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl space-y-4"
+          >
             <h2 id="exit-dialog-title" className="text-lg font-bold text-zinc-100">
               Encerrar simulação?
             </h2>
             <p className="text-sm text-zinc-400">
-              Você pode encerrar a chamada agora e retomar ou iniciar outra sessão pelo histórico.
+              {hasAnsweredTurns
+                ? 'Você já respondeu perguntas nesta sessão. Pode gerar agora a Análise Pós-Jogo estilo Chess.com ou apenas sair para o histórico.'
+                : 'Você ainda não respondeu nenhuma pergunta. Deseja encerrar a chamada e voltar para o histórico?'}
             </p>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
-                ref={exitCancelBtnRef}
                 type="button"
                 onClick={() => setConfirmExitOpen(false)}
                 className="rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-700 cursor-pointer"
@@ -821,10 +865,20 @@ export function InterviewRoomPage() {
               <button
                 type="button"
                 onClick={() => void handleConfirmExit()}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 cursor-pointer"
+                className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 cursor-pointer"
               >
-                Encerrar chamada
+                Apenas sair
               </button>
+              {hasAnsweredTurns && (
+                <button
+                  type="button"
+                  onClick={() => void handleFinishAndEvaluate()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-400 cursor-pointer"
+                >
+                  <Crown size={14} />
+                  Ver Relatório Chess.com
+                </button>
+              )}
             </div>
           </div>
         </div>

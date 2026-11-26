@@ -196,3 +196,17 @@ export function requestQuickHint(
     method: 'POST',
   });
 }
+
+export function evaluateInterview(
+  interviewId: string,
+  duracaoSeg = 0,
+): Promise<{
+  interview: InterviewDetail;
+  interviewer: InterviewerInfo;
+  turns: InterviewTurn[];
+}> {
+  return apiFetch(`/interviews/${encodeURIComponent(interviewId)}/evaluate`, {
+    method: 'POST',
+    body: JSON.stringify({ duracao_seg: duracaoSeg }),
+  });
+}
