@@ -27,14 +27,14 @@ describe('validation helpers', () => {
 
   it('valida atualização de perfil e limites de texto', () => {
     const ok = validateProfileUpdate({
-      nome: '  Lucas Libonatti  ',
+      nome: '  Ana Souza  ',
       cargo_alvo: 'Desenvolvedor Júnior',
       curriculo_padrao: 'Experiência em React, TypeScript e PostgreSQL.',
     });
     expect(ok).toEqual({
       ok: true,
       data: {
-        nome: 'Lucas Libonatti',
+        nome: 'Ana Souza',
         cargo_alvo: 'Desenvolvedor Júnior',
         curriculo_padrao: 'Experiência em React, TypeScript e PostgreSQL.',
       },
@@ -49,17 +49,17 @@ describe('validation helpers', () => {
   it('valida criação de entrevista e rejeita campos curtos demais', () => {
     const valid = validateCreateInterviewInput({
       interviewer_id: 'curioso',
-      empresa_vaga: 'IT2B — Estágio Dev',
+      empresa_vaga: 'Empresa Tech — Estágio Dev',
       nivel: 'estagio',
       descricao_vaga: 'Vaga de estágio em desenvolvimento web com React, TypeScript e SQL.',
-      curriculo_usado: 'Lucas, estudante de Ciência da Computação com projetos em React e Neon.',
+      curriculo_usado: 'Ana Souza, desenvolvedora em formação com projetos em React, TypeScript e PostgreSQL.',
       salvar_curriculo_padrao: true,
     });
     expect(valid.ok).toBe(true);
 
     const invalid = validateCreateInterviewInput({
       interviewer_id: 'curioso',
-      empresa_vaga: 'IT2B',
+      empresa_vaga: 'Empresa Tech',
       nivel: 'estagio',
       descricao_vaga: 'Curta',
       curriculo_usado: 'Curto',
@@ -72,10 +72,10 @@ describe('buildOpeningTurn', () => {
   it('gera abertura personalizada em português para as 4 personas', () => {
     const personas = ['calmo', 'curioso', 'desafiador', 'provocador'] as const;
     for (const persona of personas) {
-      const turn = buildOpeningTurn(persona, 'Lucas Alexander', 'Dev Júnior no iFood');
+      const turn = buildOpeningTurn(persona, 'Carlos Silva', 'Dev Júnior na Acme Tech');
       expect(turn.etapa).toBe('abertura');
-      expect(turn.pergunta_ia).toContain('Lucas');
-      expect(turn.pergunta_ia).toContain('Dev Júnior no iFood');
+      expect(turn.pergunta_ia).toContain('Carlos');
+      expect(turn.pergunta_ia).toContain('Dev Júnior na Acme Tech');
       expect(turn.dica_interna.length).toBeGreaterThan(15);
     }
   });

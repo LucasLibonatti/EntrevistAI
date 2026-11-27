@@ -22,7 +22,7 @@ Simulador imersivo de entrevistas técnicas e comportamentais inspirado no **Goo
 
 ---
 
-## Stack Tecnológica (Padrão OmniLearn)
+## Stack Tecnológica
 
 - **Frontend:** React 19, TypeScript, Vite 8, Tailwind CSS v4, React Router v7, Lucide Icons, WebRTC + MediaRecorder + Web Speech API
 - **Backend Serverless:** **Hono** em entrypoint único na Vercel (`api/index.ts` + `server/`)

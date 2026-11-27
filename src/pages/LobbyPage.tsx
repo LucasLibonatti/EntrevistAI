@@ -27,11 +27,11 @@ Requisitos:
 Diferenciais:
 - Projetos em produção com testes automatizados e boas práticas de segurança.`;
 
-const SAMPLE_RESUME = `Lucas — Desenvolvedor Full-Stack em formação (Ciência da Computação, 4º semestre).
-Experiência prática em projetos web com React, TypeScript, Vite, Tailwind CSS, Hono, PostgreSQL (Neon) e Git/GitHub.
+const SAMPLE_RESUME = `Ana Souza — Desenvolvedora Full-Stack Júnior.
+Experiência prática em projetos web com React, TypeScript, Node.js, PostgreSQL, APIs REST e Git/GitHub.
 Projetos principais:
-1. OmniLearn: plataforma educacional com IA, autenticação Better Auth, banco Neon PostgreSQL e testes com Vitest.
-2. MatchBook: aplicação web de recomendação de livros com backend serverless em Hono e integração com Groq API.`;
+1. StudyFlow: plataforma web de estudos com autenticação segura, banco relacional PostgreSQL e testes automatizados.
+2. BookRadar: aplicação web de recomendação de leitura com backend serverless e integração com APIs de catálogo.`;
 
 const PRESSURE_COLORS: Record<number, string> = {
   1: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
@@ -231,7 +231,7 @@ export function LobbyPage() {
                     required
                     value={empresaVaga}
                     onChange={(e) => setEmpresaVaga(e.target.value)}
-                    placeholder="Ex.: Desenvolvedor Júnior na IT2B"
+                    placeholder="Ex.: Desenvolvedor Júnior na Empresa Tech"
                     className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-500"
                   />
                 </label>

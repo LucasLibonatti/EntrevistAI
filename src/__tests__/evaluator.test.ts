@@ -8,16 +8,16 @@ import {
 describe('evaluator (Chess.com post-game analysis)', () => {
   it('renderiza prompt do avaliador com contexto real e regra anti-alucinação', () => {
     const prompt = renderEvaluatorPrompt({
-      candidatoNome: 'Lucas',
-      empresaVaga: 'IT2B — Estágio em TI',
+      candidatoNome: 'Ana Souza',
+      empresaVaga: 'Empresa Tech — Estágio em TI',
       nivel: 'estagio',
       personaId: 'curioso',
       descricaoVaga: 'React, TypeScript, SQL e Git.',
-      curriculoUsado: 'Projeto OmniLearn em React e Neon PostgreSQL.',
+      curriculoUsado: 'Projeto StudyFlow em React e PostgreSQL.',
     });
 
-    expect(prompt).toContain('Lucas');
-    expect(prompt).toContain('IT2B — Estágio em TI');
+    expect(prompt).toContain('Ana Souza');
+    expect(prompt).toContain('Empresa Tech — Estágio em TI');
     expect(prompt).toContain('brilhante');
     expect(prompt).toContain('capivarada');
     expect(prompt).toContain('NUNCA invente empresas');

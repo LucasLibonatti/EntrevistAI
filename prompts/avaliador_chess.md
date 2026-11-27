@@ -29,7 +29,7 @@ Os valores de `classificacao_lance` devem respeitar exatamente o `CHECK` do banc
 
 ---
 
-## 3. Regra Anti-Alucinação (Padrão OmniLearn)
+## 3. Regra Anti-Alucinação
 
 Na geração do campo **`resposta_ideal`** (*"Melhor Jogada Sugerida"*):
 1. É **terminantemente proibido** inventar empresas, cargos, projetos, certificações ou números/métricas que não constem em `{{CURRICULO_USADO}}` ou na fala do candidato.

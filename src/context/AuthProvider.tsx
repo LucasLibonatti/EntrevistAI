@@ -90,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadSession]);
 
   const enterDemoMode = useCallback((name?: string) => {
-    const demoUser = setDemoUser(name ?? 'Lucas');
+    const demoUser = setDemoUser(name ?? 'Candidato Demo');
     setUser(demoUser);
     setProfile(getDemoProfile());
     setDemoMode(true);

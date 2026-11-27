@@ -9,7 +9,7 @@
 Todo System Prompt abaixo recebe o bloco de contexto da sessão montado no servidor Hono antes da chamada à Groq API:
 
 - `{{CANDIDATO_NOME}}` — Nome do candidato logado
-- `{{EMPRESA_VAGA}}` — Empresa e cargo alvo (ex.: *Desenvolvedor Júnior na IT2B*)
+- `{{EMPRESA_VAGA}}` — Empresa e cargo alvo (ex.: *Desenvolvedor Júnior na Empresa Tech*)
 - `{{NIVEL}}` — Nível da vaga: `estagio` | `junior` | `pleno` | `senior` | `lideranca`
 - `{{DESCRICAO_VAGA}}` — Descrição completa da vaga colada pelo candidato
 - `{{CURRICULO_USADO}}` — Texto extraído do currículo do candidato

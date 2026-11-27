@@ -20,18 +20,18 @@ describe('prompt builders', () => {
   it('substitui placeholders do template da persona sem vazar marcadores', () => {
     const template = getFallbackPersonaSystemPrompt('curioso');
     const rendered = renderPersonaPrompt(template, {
-      candidatoNome: 'Lucas',
-      empresaVaga: 'IT2B — Dev Júnior',
+      candidatoNome: 'Ana Souza',
+      empresaVaga: 'Empresa Tech — Dev Júnior',
       nivel: 'junior',
       descricaoVaga: 'React, TypeScript e SQL.',
-      curriculoUsado: 'Projeto OmniLearn com Neon e Better Auth.',
+      curriculoUsado: 'Projeto StudyFlow com PostgreSQL e autenticação.',
       turnoAtual: 3,
       totalTurnosAlvo: 8,
       etapaSugerida: 'star',
     });
 
-    expect(rendered).toContain('Lucas');
-    expect(rendered).toContain('IT2B — Dev Júnior');
+    expect(rendered).toContain('Ana Souza');
+    expect(rendered).toContain('Empresa Tech — Dev Júnior');
     expect(rendered).toContain('Turno 3 de 8');
     expect(rendered).not.toContain('{{CANDIDATO_NOME}}');
     expect(rendered).not.toContain('{{DESCRICAO_VAGA}}');
