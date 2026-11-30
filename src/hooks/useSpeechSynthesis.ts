@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { synthesizeSpeechAudio } from '../lib/api';
+import type { AvatarSpeech } from '../lib/avatarSpeech';
 import type { PersonaId } from '../types/interview';
 
 const PERSONA_VOICE_PROFILES: Record<PersonaId, { rate: number; pitch: number }> = {
@@ -43,7 +44,7 @@ export function useSpeechSynthesis() {
   const [volume, setVolumeState] = useState<number>(readInitialVolume);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isWaitingPause, setIsWaitingPause] = useState(false);
-  const [speechPulse, setSpeechPulse] = useState(0);
+  const avatarSpeech = useRef<AvatarSpeech | null>(null);
   const [activeProvider, setActiveProvider] = useState<ActiveTtsProvider>(null);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [ttsError, setTtsError] = useState<string | null>(null);
@@ -51,19 +52,16 @@ export function useSpeechSynthesis() {
   const volumeRef = useRef(volume);
   const synthesisRequest = useRef<AbortController | null>(null);
   const pauseTimerRef = useRef<number | null>(null);
-  const pulseTimerRef = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string | null>(null);
   const mountedRef = useRef(true);
   const requestSeqRef = useRef(0);
 
   const cleanupAudioElement = useCallback(() => {
-    if (pulseTimerRef.current !== null) {
-      window.clearInterval(pulseTimerRef.current);
-      pulseTimerRef.current = null;
-    }
+    avatarSpeech.current = null;
     if (audioRef.current) {
       audioRef.current.pause();
+      audioRef.current.onplay = null;
       audioRef.current.onended = null;
       audioRef.current.onerror = null;
       audioRef.current = null;
@@ -129,24 +127,29 @@ export function useSpeechSynthesis() {
         utterance.volume = volumeRef.current;
 
         utterance.onstart = () => {
-          if (mountedRef.current) {
+          if (mountedRef.current && seq === requestSeqRef.current) {
             setTtsError(null);
             setActiveProvider('browser');
             setIsWaitingPause(false);
             setIsSpeaking(true);
-            setSpeechPulse((p) => p + 1);
+            avatarSpeech.current = { kind: 'native', text, charIndex: 0, boundaryTime: performance.now() };
           }
         };
-        utterance.onboundary = () => {
-          if (mountedRef.current) {
-            setSpeechPulse((p) => p + 1);
+        utterance.onboundary = (event) => {
+          if (mountedRef.current && seq === requestSeqRef.current && avatarSpeech.current?.kind === 'native') {
+            avatarSpeech.current.charIndex = event.charIndex;
+            avatarSpeech.current.boundaryTime = performance.now();
           }
         };
         utterance.onend = () => {
-          if (mountedRef.current) setIsSpeaking(false);
+          if (mountedRef.current && seq === requestSeqRef.current) {
+            avatarSpeech.current = null;
+            setIsSpeaking(false);
+          }
         };
         utterance.onerror = () => {
-          if (mountedRef.current) {
+          if (mountedRef.current && seq === requestSeqRef.current) {
+            avatarSpeech.current = null;
             setIsWaitingPause(false);
             setIsSpeaking(false);
           }
@@ -220,9 +223,7 @@ export function useSpeechSynthesis() {
             setActiveProvider('edge');
             setIsWaitingPause(false);
             setIsSpeaking(true);
-            pulseTimerRef.current = window.setInterval(() => {
-              if (mountedRef.current) setSpeechPulse((p) => p + 1);
-            }, 140);
+            avatarSpeech.current = { kind: 'audio', audio, blob, text };
           };
 
           audio.onended = () => {
@@ -331,7 +332,7 @@ export function useSpeechSynthesis() {
     volume,
     isSpeaking,
     isWaitingPause,
-    speechPulse,
+    avatarSpeech,
     activeProvider,
     autoplayBlocked,
     ttsError,

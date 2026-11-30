@@ -59,3 +59,10 @@
   .call-room > footer > div { gap: 5px; }
   .self-view > div:first-child > div { height: 32px; width: 32px; }
 }
+
+.recruiter-scene { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.recruiter-scene[data-ready="true"] {
+  opacity: 1;
+  background: #c8baaa url('/entrevistadores/escritorio.webp') center / cover;
+}
+.recruiter-scene canvas { display: block; }

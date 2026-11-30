@@ -36,7 +36,7 @@ export function LobbyPage() {
   const { user, profile, interviewers, loading, demoMode, refreshProfile } = useAuth();
   const navigate = useNavigate();
 
-  const [selectedPersona, setSelectedPersona] = useState<PersonaId>('curioso');
+  const [selectedPersona, setSelectedPersona] = useState<PersonaId>('calmo');
   const [empresaVaga, setEmpresaVaga] = useState('');
   const [nivel, setNivel] = useState<SeniorityLevel>('junior');
   const [descricaoVaga, setDescricaoVaga] = useState('');
@@ -213,7 +213,7 @@ export function LobbyPage() {
                           </span>
                         </div>
                       </div>
-                      <p className="text-xs text-[#9ca3af]">{persona.titulo}</p>
+                      <p className="text-xs text-[#9ca3af]">{persona.titulo}{persona.id === 'calmo' && ' · Avatar 3D'}</p>
                       <p className="text-xs leading-relaxed text-[#9ca3af]">{persona.descricao}</p>
                     </button>
                   );

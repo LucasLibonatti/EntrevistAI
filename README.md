@@ -2,25 +2,27 @@
 
 > *"Perca o medo de entrevista treinando em um ambiente real."*
 
-Simulador imersivo de entrevistas técnicas e comportamentais inspirado no **Google Meet**, modelado a partir de **20 entrevistas reais em português**, com avatar reativo (*lip-sync* e 6 expressões faciais), pipeline de voz (**Groq Whisper STT + Llama LLM + TTS**) e **Relatório Pós-Jogo estilo Chess.com** (*Lance Brilhante* a *Capivarada*) ancorado exclusivamente no currículo real do candidato.
+Simulador de entrevistas técnicas e comportamentais em português, com prática por voz ou texto e avaliação das respostas com base no currículo do candidato.
 
 ---
 
 ## Principais Funcionalidades
 
-1. **Lobby de Preparação & Check-in WebRTC (`/lobby`):**
+1. **Preparação e teste de câmera e microfone (`/preparacao`):**
    - Escolha entre **4 perfis de entrevistadores**: *O Calmo* (RH), *O Curioso* (Tech Lead), *O Desafiador* (Engenheiro Sênior) e *O Provocador* (Stress Test).
    - Cruzamento automático da **descrição da vaga** com o **currículo do candidato** (com importação `.txt`/`.md` e opção de salvar currículo padrão no perfil).
    - Teste ao vivo de **webcam** e **medidor de áudio** antes de entrar na sala.
-2. **Simulador Google Meet (`/entrevista/:id`):**
-   - Grid dividido com câmera do candidato e **Avatar Reativo** com expressões (`sorriso`, `pensativo`, `cetico`, `serio`, `surpreso`, `neutro`), *lip-sync* sincronizado à fala e silêncio estratégico.
+2. **Sala de entrevista (`/entrevista/:id`):**
+   - O perfil **O Calmo** usa um avatar 3D que pisca, reage enquanto escuta e movimenta a boca com a voz. O retrato está disponível durante o carregamento e em navegadores sem WebGL.
    - **Gravação de fala → Whisper STT** no servidor, fallback por texto, legendas em tempo real (**CC**) e **Coach Tático** ("Pedir dica rápida" com detector de pegadinhas).
-3. **Relatório Pós-Jogo estilo Chess.com (`/relatorio/:id`):**
+3. **Relatório da entrevista (`/relatorio/:id`):**
    - **Score de Precisão (0–100%)** calculado de forma ponderada no servidor.
-   - Classificação por resposta: **Brilhante (`!!`)**, **Excelente (`!`)**, **Bom (`✓`)**, **Imprecisão (`?!`)** e **Capivarada (`??`)**.
-   - **Timeline Comentada** com selos **S / T / A / R** e caixa **"Melhor Jogada Sugerida"** (com regra anti-alucinação ancorada nos fatos reais do currículo) + impressão/PDF.
+   - Classificação por resposta em cinco níveis, de **Excepcional** a **Requer revisão**.
+   - **Timeline Comentada** com selos **S / T / A / R** e caixa **"Melhor resposta sugerida"** (com regra anti-alucinação ancorada nos fatos reais do currículo) + impressão/PDF.
 
 ---
+
+O avatar usa [TalkingHead](https://github.com/met4citizen/TalkingHead) e [HeadAudio](https://github.com/met4citizen/HeadAudio), ambos sob licença MIT. O modelo deriva do [MPFB de demonstração (CC0)](https://github.com/met4citizen/TalkingHead#attributions).
 
 ## Stack Tecnológica
 

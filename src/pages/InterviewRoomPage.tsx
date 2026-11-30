@@ -500,7 +500,12 @@ export function InterviewRoomPage() {
           <div className="call-stage flex-1 min-h-0">
             {/* Tile Entrevistador */}
             <section className={cn('recruiter-tile', tts.isSpeaking && 'is-speaking')}>
-              <InterviewerAvatar personaId={interviewer.id} className="recruiter-photo" />
+              <InterviewerAvatar
+                personaId={interviewer.id}
+                speech={tts.avatarSpeech}
+                expression={currentTurn?.expressao_ia ?? 'neutro'}
+                listening={isListeningOrRecording}
+              />
               <div className="call-state">
                 {tts.isSpeaking ? (
                   <span className="voice-meter" aria-hidden="true"><i /><i /><i /></span>
