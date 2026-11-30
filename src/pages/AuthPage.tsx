@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, ArrowRight, KeyRound, Mail, Sparkles, User } from 'lucide-react';
+import { AlertCircle, ArrowRight, KeyRound, Mail, User } from 'lucide-react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/authContext';
@@ -31,7 +31,7 @@ export function AuthPage() {
     setError(null);
 
     if (!dbOnline) {
-      setError('Banco Neon ainda não conectado no .env. Use o Modo Local abaixo para testar agora.');
+      setError('Conta online indisponível no momento. Use o modo local acima para testar agora.');
       return;
     }
 
@@ -67,20 +67,18 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen bg-[#0f1012] text-[#f3f4f6]">
       <Navbar />
 
       <main className="mx-auto max-w-md px-5 py-12 space-y-6">
         {!dbOnline && (
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm space-y-3">
-            <div className="flex items-start gap-2.5 text-amber-200">
-              <AlertCircle size={18} className="mt-0.5 shrink-0 text-amber-400" />
+          <div className="rounded-xl border border-[#2b2f38] bg-[#16181c] p-4 text-sm space-y-3">
+            <div className="flex items-start gap-2.5 text-[#e5e7eb]">
+              <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-300" />
               <div className="space-y-1">
-                <p className="font-semibold">Neon PostgreSQL ainda não conectado</p>
-                <p className="text-xs text-amber-200/80 leading-relaxed">
-                  Para ativar contas reais, execute <code className="font-mono">db/schema.sql</code>{' '}
-                  no Neon e preencha <code className="font-mono">DATABASE_URL</code> no{' '}
-                  <code className="font-mono">.env</code>. Enquanto isso, teste tudo no Modo Local:
+                <p className="font-medium">Servidor sem banco configurado</p>
+                <p className="text-xs text-[#9ca3af] leading-relaxed">
+                  Você pode testar o simulador agora no modo local, direto no navegador.
                 </p>
               </div>
             </div>
@@ -92,28 +90,29 @@ export function AuthPage() {
                 onChange={(e) => setDemoName(e.target.value)}
                 placeholder="Seu nome"
                 aria-label="Seu nome para modo local"
-                className="flex-1 rounded-xl border border-amber-500/30 bg-zinc-950/70 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+                className="flex-1 rounded-lg border border-[#262930] bg-[#0f1012] px-3 py-2 text-sm text-[#f3f4f6] outline-none focus:border-[#9ca3af]"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 cursor-pointer"
+                className="rounded-lg bg-[#f3f4f6] px-3.5 py-2 text-xs font-semibold text-[#0f1012] transition hover:bg-white cursor-pointer"
               >
-                <Sparkles size={14} />
-                Modo Local
+                Entrar no modo local
               </button>
             </form>
           </div>
         )}
 
-        <section className="rounded-3xl border border-zinc-800 bg-zinc-900/70 p-6 sm:p-8 shadow-2xl space-y-6">
+        <section className="rounded-xl border border-[#262930] bg-[#16181c] p-6 sm:p-8 space-y-6">
           <div className="space-y-1 text-center">
-            <h1 className="text-2xl font-bold tracking-tight">Acesse o EntrevistAI</h1>
-            <p className="text-xs text-zinc-400">
-              Salve seu currículo base e acompanhe seu histórico de simulações.
+            <h1 className="text-2xl font-bold tracking-tight text-[#f3f4f6]">
+              Entrar no EntrevistAI
+            </h1>
+            <p className="text-xs text-[#9ca3af]">
+              Guarde seu currículo padrão e acompanhe suas simulações.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 rounded-xl border border-zinc-800 bg-zinc-950 p-1">
+          <div className="grid grid-cols-2 rounded-lg border border-[#262930] bg-[#0f1012] p-1">
             <button
               type="button"
               onClick={() => {
@@ -121,10 +120,10 @@ export function AuthPage() {
                 setError(null);
               }}
               className={cn(
-                'rounded-lg py-2 text-xs font-semibold transition cursor-pointer',
+                'rounded-md py-2 text-xs font-medium transition cursor-pointer',
                 mode === 'login'
-                  ? 'bg-zinc-800 text-zinc-100'
-                  : 'text-zinc-400 hover:text-zinc-200',
+                  ? 'bg-[#1c1f24] text-[#f3f4f6]'
+                  : 'text-[#9ca3af] hover:text-[#e5e7eb]',
               )}
             >
               Entrar
@@ -136,10 +135,10 @@ export function AuthPage() {
                 setError(null);
               }}
               className={cn(
-                'rounded-lg py-2 text-xs font-semibold transition cursor-pointer',
+                'rounded-md py-2 text-xs font-medium transition cursor-pointer',
                 mode === 'register'
-                  ? 'bg-zinc-800 text-zinc-100'
-                  : 'text-zinc-400 hover:text-zinc-200',
+                  ? 'bg-[#1c1f24] text-[#f3f4f6]'
+                  : 'text-[#9ca3af] hover:text-[#e5e7eb]',
               )}
             >
               Criar conta
@@ -148,12 +147,17 @@ export function AuthPage() {
 
           {dbOnline && (googleReady || githubReady) && (
             <>
-              <div className={cn('grid gap-2.5', googleReady && githubReady ? 'grid-cols-2' : 'grid-cols-1')}>
+              <div
+                className={cn(
+                  'grid gap-2.5',
+                  googleReady && githubReady ? 'grid-cols-2' : 'grid-cols-1',
+                )}
+              >
                 {googleReady && (
                   <button
                     type="button"
                     onClick={() => void handleSocial('google')}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#2b2f38] bg-[#1c1f24] px-3 py-2.5 text-xs font-medium text-[#e5e7eb] transition hover:border-[#343842] hover:bg-[#23272e] cursor-pointer"
                   >
                     <span>Continuar com Google</span>
                   </button>
@@ -162,7 +166,7 @@ export function AuthPage() {
                   <button
                     type="button"
                     onClick={() => void handleSocial('github')}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-xs font-semibold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#2b2f38] bg-[#1c1f24] px-3 py-2.5 text-xs font-medium text-[#e5e7eb] transition hover:border-[#343842] hover:bg-[#23272e] cursor-pointer"
                   >
                     <svg
                       aria-hidden="true"
@@ -177,17 +181,17 @@ export function AuthPage() {
               </div>
 
               <div className="relative flex items-center py-1">
-                <div className="flex-grow border-t border-zinc-800" />
-                <span className="mx-3 text-[11px] uppercase tracking-wider text-zinc-500">
+                <div className="flex-grow border-t border-[#22252b]" />
+                <span className="mx-3 text-[11px] uppercase tracking-wider text-[#6b7280]">
                   ou via e-mail
                 </span>
-                <div className="flex-grow border-t border-zinc-800" />
+                <div className="flex-grow border-t border-[#22252b]" />
               </div>
             </>
           )}
 
           {error && (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
+            <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-200">
               {error}
             </div>
           )}
@@ -195,40 +199,40 @@ export function AuthPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-zinc-300">Nome completo</span>
+                <span className="text-xs font-medium text-[#d1d5db]">Nome completo</span>
                 <div className="relative">
-                  <User size={15} className="absolute left-3 top-3 text-zinc-500" />
+                  <User size={15} className="absolute left-3 top-3 text-[#6b7280]" />
                   <input
                     type="text"
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Seu nome"
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pl-9 pr-3 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+                    className="w-full rounded-lg border border-[#262930] bg-[#0f1012] py-2.5 pl-9 pr-3 text-sm text-[#f3f4f6] outline-none focus:border-[#9ca3af]"
                   />
                 </div>
               </label>
             )}
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-zinc-300">E-mail</span>
+              <span className="text-xs font-medium text-[#d1d5db]">E-mail</span>
               <div className="relative">
-                <Mail size={15} className="absolute left-3 top-3 text-zinc-500" />
+                <Mail size={15} className="absolute left-3 top-3 text-[#6b7280]" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="voce@exemplo.com"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pl-9 pr-3 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+                  className="w-full rounded-lg border border-[#262930] bg-[#0f1012] py-2.5 pl-9 pr-3 text-sm text-[#f3f4f6] outline-none focus:border-[#9ca3af]"
                 />
               </div>
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-zinc-300">Senha</span>
+              <span className="text-xs font-medium text-[#d1d5db]">Senha</span>
               <div className="relative">
-                <KeyRound size={15} className="absolute left-3 top-3 text-zinc-500" />
+                <KeyRound size={15} className="absolute left-3 top-3 text-[#6b7280]" />
                 <input
                   type="password"
                   required
@@ -236,7 +240,7 @@ export function AuthPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Mínimo 6 caracteres"
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 py-2.5 pl-9 pr-3 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+                  className="w-full rounded-lg border border-[#262930] bg-[#0f1012] py-2.5 pl-9 pr-3 text-sm text-[#f3f4f6] outline-none focus:border-[#9ca3af]"
                 />
               </div>
             </label>
@@ -244,14 +248,14 @@ export function AuthPage() {
             <button
               type="submit"
               disabled={submitting || !dbOnline}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#f3f4f6] px-4 py-3 text-sm font-semibold text-[#0f1012] transition hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               <span>
                 {submitting
                   ? 'Processando...'
                   : mode === 'login'
-                    ? 'Entrar na plataforma'
-                    : 'Criar conta gratuita'}
+                    ? 'Entrar'
+                    : 'Criar conta'}
               </span>
               <ArrowRight size={16} />
             </button>

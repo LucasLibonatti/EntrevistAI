@@ -329,7 +329,7 @@ const DEMO_STAGE_FLOW: Array<{
     pergunta: (p) =>
       p === 'desafiador'
         ? 'Isso ainda ficou amplo. Me dá um exemplo concreto de desafio técnico que VOCÊ resolveu e qual foi a métrica de resultado.'
-        : 'Interessante! Me conta de um desafio real que você enfrentou recentemente — qual era a situação e o que VOCÊ fez especificamente?',
+        : 'Interessante! Me conta de um desafio real que você enfrentou recentemente. Qual era a situação e o que VOCÊ fez especificamente?',
     dica: 'Use o método STAR completo: Situação, Tarefa, Ação individual e Resultado.',
   },
   {

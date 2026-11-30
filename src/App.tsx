@@ -12,8 +12,8 @@ const HistoryPage = lazy(() => import('./pages/HistoryPage'));
 
 function PageFallback() {
   return (
-    <div className="min-h-screen grid place-items-center bg-zinc-950 text-sm text-zinc-400">
-      Carregando EntrevistAI...
+    <div className="min-h-screen grid place-items-center bg-[#0f1012] text-sm text-[#9ca3af]">
+      Carregando...
     </div>
   );
 }

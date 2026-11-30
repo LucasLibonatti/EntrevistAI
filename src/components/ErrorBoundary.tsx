@@ -20,22 +20,22 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     if (!this.state.hasError) return this.props.children;
 
     return (
-      <div className="min-h-screen grid place-items-center bg-zinc-950 p-5 text-zinc-100">
-        <div className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-900/90 p-8 text-center shadow-2xl space-y-4">
-          <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-amber-500/10 text-amber-400">
-            <AlertTriangle size={28} />
+      <div className="min-h-screen grid place-items-center bg-[#0f1012] p-5 text-[#f3f4f6]">
+        <div className="w-full max-w-md rounded-xl border border-[#262930] bg-[#16181c] p-7 text-center space-y-4">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-lg border border-amber-500/25 bg-amber-500/10 text-amber-300">
+            <AlertTriangle size={22} />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">Ops, algo inesperado aconteceu</h1>
-          <p className="text-sm text-zinc-400">
-            Sua sessão está protegida. Recarregue a página ou volte para o início para continuar.
+          <h1 className="text-xl font-semibold tracking-tight">Algo deu errado</h1>
+          <p className="text-sm text-[#9ca3af]">
+            Sua sessão continua salva. Recarregue a página ou volte para o início.
           </p>
           <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#f3f4f6] px-4 py-2.5 text-sm font-semibold text-[#0f1012] transition hover:bg-white cursor-pointer"
             >
-              <RotateCcw size={16} />
+              <RotateCcw size={15} />
               Recarregar página
             </button>
             <button
@@ -44,9 +44,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
                 this.setState({ hasError: false });
                 window.location.href = '/';
               }}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 px-5 py-2.5 text-sm font-semibold text-zinc-200 transition hover:bg-zinc-700 cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#2b2f38] bg-[#1c1f24] px-4 py-2.5 text-sm font-medium text-[#e5e7eb] transition hover:bg-[#252932] cursor-pointer"
             >
-              <Home size={16} />
+              <Home size={15} />
               Ir para o início
             </button>
           </div>

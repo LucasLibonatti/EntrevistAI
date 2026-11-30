@@ -6,8 +6,8 @@ import {
   Clock,
   Crown,
   Loader2,
+  Plus,
   Printer,
-  Sparkles,
   Target,
   TrendingUp,
 } from 'lucide-react';
@@ -27,37 +27,32 @@ import type {
 
 const MOVE_META: Record<
   MoveClassification,
-  { symbol: string; label: string; badge: string; ring: string }
+  { symbol: string; label: string; badge: string }
 > = {
   brilhante: {
     symbol: '!!',
     label: 'Brilhante',
     badge: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300',
-    ring: 'text-cyan-300',
   },
   excelente: {
     symbol: '!',
     label: 'Excelente',
     badge: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
-    ring: 'text-emerald-300',
   },
   bom: {
     symbol: '✓',
     label: 'Bom',
     badge: 'border-lime-500/40 bg-lime-500/15 text-lime-300',
-    ring: 'text-lime-300',
   },
   imprecisao: {
     symbol: '?!',
     label: 'Imprecisão',
     badge: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
-    ring: 'text-amber-300',
   },
   capivarada: {
     symbol: '??',
     label: 'Capivarada',
     badge: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
-    ring: 'text-rose-300',
   },
 };
 
@@ -153,7 +148,7 @@ export function ReportPage() {
       setInterview(evaluated.interview);
       setInterviewer(evaluated.interviewer);
       setTurns(evaluated.turns);
-      toast.success('Análise pós-jogo concluída!');
+      toast.success('Análise concluída!');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Falha ao gerar relatório.';
       setError(msg);
@@ -169,18 +164,15 @@ export function ReportPage() {
 
   if (loading || evaluating) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100">
+      <div className="min-h-screen bg-[#0f1012] text-[#f3f4f6]">
         <Navbar />
         <div className="mx-auto flex max-w-xl flex-col items-center justify-center px-6 py-24 text-center space-y-4">
-          <Loader2 size={32} className="animate-spin text-emerald-400" />
-          <h1 className="text-xl font-bold">
-            {evaluating
-              ? 'Analisando seus lances no estilo Chess.com...'
-              : 'Carregando relatório...'}
+          <Loader2 size={28} className="animate-spin text-[#9ca3af]" />
+          <h1 className="text-xl font-semibold">
+            {evaluating ? 'Analisando suas respostas...' : 'Carregando relatório...'}
           </h1>
-          <p className="text-sm text-zinc-400">
-            Avaliando método STAR, aderência à vaga e preparando a Melhor Jogada Sugerida com base
-            no seu currículo real.
+          <p className="text-sm text-[#9ca3af]">
+            Revisando estrutura, aderência à vaga e preparando sugestões com base no seu currículo.
           </p>
         </div>
       </div>
@@ -189,26 +181,26 @@ export function ReportPage() {
 
   if (error || !interview || !interviewer) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100">
+      <div className="min-h-screen bg-[#0f1012] text-[#f3f4f6]">
         <Navbar />
         <div className="mx-auto max-w-md px-6 py-20 text-center space-y-4">
-          <h1 className="text-xl font-bold">Não foi possível gerar o relatório</h1>
-          <p className="text-sm text-zinc-400">{error ?? 'Entrevista indisponível.'}</p>
+          <h1 className="text-xl font-semibold">Não foi possível gerar o relatório</h1>
+          <p className="text-sm text-[#9ca3af]">{error ?? 'Entrevista indisponível.'}</p>
           <div className="flex justify-center gap-2 pt-2">
             <button
               type="button"
               onClick={() => navigate('/historico')}
-              className="rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2 text-xs font-semibold cursor-pointer"
+              className="rounded-lg border border-[#2b2f38] bg-[#16181c] px-4 py-2 text-xs font-medium text-[#e5e7eb] hover:bg-[#1c1f24] cursor-pointer"
             >
-              Ir para Histórico
+              Ir para histórico
             </button>
             {id && (
               <button
                 type="button"
                 onClick={() => navigate(`/entrevista/${id}`)}
-                className="rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 cursor-pointer"
+                className="rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] hover:bg-white cursor-pointer"
               >
-                Voltar para Sala
+                Voltar para sala
               </button>
             )}
           </div>
@@ -220,46 +212,47 @@ export function ReportPage() {
   const score = Number(interview.score_precisao ?? 0);
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (Math.max(0, Math.min(100, score)) / 100) * circumference;
+  const strokeDashoffset =
+    circumference - (Math.max(0, Math.min(100, score)) / 100) * circumference;
 
   const evaluatedTurns = turns.filter(
     (t) => typeof t.resposta_usuario === 'string' && t.resposta_usuario.trim().length > 0,
   );
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen bg-[#0f1012] text-[#f3f4f6]">
       <Navbar />
 
       <main className="mx-auto max-w-5xl px-5 py-8 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <Link
             to="/historico"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-zinc-100"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9ca3af] hover:text-[#f3f4f6]"
           >
             <ArrowLeft size={14} />
-            Voltar para Histórico
+            Voltar para histórico
           </Link>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#2b2f38] bg-[#16181c] px-3.5 py-2 text-xs font-medium text-[#e5e7eb] hover:bg-[#1c1f24] cursor-pointer"
             >
               <Printer size={14} />
               Imprimir / PDF
             </button>
             <Link
               to="/lobby"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-400"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] hover:bg-white"
             >
-              <Sparkles size={14} />
+              <Plus size={14} />
               Nova simulação
             </Link>
           </div>
         </div>
 
         {/* Hero do Relatório: Precisão + Resumo */}
-        <section className="rounded-3xl border border-zinc-800 bg-zinc-900/70 p-6 sm:p-8 grid gap-6 md:grid-cols-[auto_1fr] items-center">
+        <section className="rounded-xl border border-[#262930] bg-[#16181c] p-6 sm:p-8 grid gap-6 md:grid-cols-[auto_1fr] items-center">
           <div className="relative mx-auto grid h-36 w-36 place-items-center">
             <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90">
               <circle
@@ -267,7 +260,7 @@ export function ReportPage() {
                 cy="64"
                 r={radius}
                 fill="none"
-                stroke="#27272a"
+                stroke="#262930"
                 strokeWidth="10"
               />
               <circle
@@ -275,7 +268,7 @@ export function ReportPage() {
                 cy="64"
                 r={radius}
                 fill="none"
-                stroke={score >= 80 ? '#10b981' : score >= 60 ? '#f59e0b' : '#f43f5e'}
+                stroke={score >= 80 ? '#34d399' : score >= 60 ? '#fbbf24' : '#fb7185'}
                 strokeWidth="10"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
@@ -283,10 +276,10 @@ export function ReportPage() {
               />
             </svg>
             <div className="absolute text-center">
-              <span className="block text-2xl font-extrabold text-zinc-100">
+              <span className="block font-mono text-2xl font-bold text-[#f3f4f6]">
                 {score.toFixed(0)}%
               </span>
-              <span className="text-[11px] uppercase tracking-wider text-zinc-400">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#9ca3af]">
                 Precisão
               </span>
             </div>
@@ -294,32 +287,34 @@ export function ReportPage() {
 
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-semibold text-emerald-300">
+              <span className="rounded-md border border-[#2b2f38] bg-[#1c1f24] px-2.5 py-0.5 font-medium text-[#e5e7eb]">
                 {interviewer.nome}
               </span>
-              <span className="rounded-full border border-zinc-700 bg-zinc-800 px-2.5 py-0.5 uppercase text-zinc-300">
+              <span className="rounded-md border border-[#262930] bg-[#111214] px-2.5 py-0.5 font-mono uppercase text-[#9ca3af]">
                 {interview.nivel}
               </span>
-              <span className="inline-flex items-center gap-1 text-zinc-400">
+              <span className="inline-flex items-center gap-1 font-mono text-[#9ca3af]">
                 <Clock size={13} />
                 {formatDuration(interview.duracao_seg)}
               </span>
             </div>
 
-            <h1 className="text-2xl font-extrabold tracking-tight">{interview.empresa_vaga}</h1>
-            <p className="text-sm leading-relaxed text-zinc-300">
+            <h1 className="text-2xl font-bold tracking-tight text-[#f3f4f6]">
+              {interview.empresa_vaga}
+            </h1>
+            <p className="text-sm leading-relaxed text-[#d1d5db]">
               {interview.resumo_geral ??
-                'Clique em gerar análise para classificar cada resposta no formato Chess.com.'}
+                'Clique em gerar análise para classificar cada resposta da entrevista.'}
             </p>
 
             {interview.status !== 'concluida' && evaluatedTurns.length > 0 && (
               <button
                 type="button"
                 onClick={() => void handleGenerateManual()}
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] hover:bg-white cursor-pointer"
               >
                 <Crown size={14} />
-                Gerar Análise Chess.com
+                Gerar análise
               </button>
             )}
           </div>
@@ -333,15 +328,15 @@ export function ReportPage() {
             return (
               <div
                 key={move}
-                className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 flex items-center justify-between"
+                className="rounded-xl border border-[#262930] bg-[#16181c] p-4 flex items-center justify-between"
               >
                 <div>
-                  <p className="text-xs text-zinc-400">{meta.label}</p>
-                  <p className="text-2xl font-extrabold text-zinc-100">{count}</p>
+                  <p className="text-xs text-[#9ca3af]">{meta.label}</p>
+                  <p className="font-mono text-2xl font-bold text-[#f3f4f6]">{count}</p>
                 </div>
                 <span
                   className={cn(
-                    'grid h-9 w-9 place-items-center rounded-xl border text-xs font-black',
+                    'grid h-9 w-9 place-items-center rounded-lg border font-mono text-xs font-bold',
                     meta.badge,
                   )}
                 >
@@ -352,32 +347,32 @@ export function ReportPage() {
           })}
         </section>
 
-        {/* Pontos Fortes & Pontos de Melhoria */}
+        {/* Pontos Fortes & Onde Melhorar */}
         <section className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-5 space-y-3">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-emerald-300">
-              <CheckCircle2 size={16} />
-              Pontos Fortes
+          <div className="rounded-xl border border-[#262930] bg-[#16181c] p-5 space-y-3">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-[#f3f4f6]">
+              <CheckCircle2 size={16} className="text-emerald-400" />
+              Pontos fortes
             </h2>
-            <ul className="space-y-2 text-sm text-zinc-300">
+            <ul className="space-y-2 text-sm text-[#d1d5db]">
               {(interview.pontos_fortes ?? []).map((item, i) => (
                 <li key={i} className="flex items-start gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
+                  <span className="mt-2 h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
                   <span>{item}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5 space-y-3">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-amber-300">
-              <TrendingUp size={16} />
-              Onde Evoluir
+          <div className="rounded-xl border border-[#262930] bg-[#16181c] p-5 space-y-3">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-[#f3f4f6]">
+              <TrendingUp size={16} className="text-amber-400" />
+              Onde melhorar
             </h2>
-            <ul className="space-y-2 text-sm text-zinc-300">
+            <ul className="space-y-2 text-sm text-[#d1d5db]">
               {(interview.pontos_melhoria ?? []).map((item, i) => (
                 <li key={i} className="flex items-start gap-2">
-                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
+                  <span className="mt-2 h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -387,13 +382,13 @@ export function ReportPage() {
 
         {/* Timeline Comentada */}
         <section className="space-y-4">
-          <h2 className="text-lg font-bold tracking-tight flex items-center gap-2">
-            <Target size={18} className="text-emerald-400" />
-            Timeline Comentada & Melhor Jogada Sugerida
+          <h2 className="text-lg font-semibold tracking-tight flex items-center gap-2 text-[#f3f4f6]">
+            <Target size={18} className="text-[#9ca3af]" />
+            Lances e sugestões de resposta
           </h2>
 
           {evaluatedTurns.length === 0 ? (
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 text-sm text-zinc-400 flex items-center gap-2">
+            <div className="rounded-xl border border-[#262930] bg-[#16181c] p-6 text-sm text-[#9ca3af] flex items-center gap-2">
               <AlertTriangle size={16} className="text-amber-400" />
               Nenhum turno respondido nesta sessão ainda.
             </div>
@@ -406,24 +401,24 @@ export function ReportPage() {
                 return (
                   <article
                     key={turn.id}
-                    className="rounded-3xl border border-zinc-800 bg-zinc-900/60 p-5 sm:p-6 space-y-4"
+                    className="rounded-xl border border-[#262930] bg-[#16181c] p-5 sm:p-6 space-y-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold text-zinc-400">
+                        <span className="font-mono text-xs font-medium text-[#9ca3af]">
                           Turno {turn.ordem}
                         </span>
                         <span
                           className={cn(
-                            'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-bold',
+                            'inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 text-xs font-semibold',
                             meta.badge,
                           )}
                         >
-                          <span>{meta.symbol}</span>
+                          <span className="font-mono">{meta.symbol}</span>
                           <span>{meta.label}</span>
                         </span>
                         {turn.nota_lance !== null && (
-                          <span className="text-xs font-semibold text-zinc-300">
+                          <span className="font-mono text-xs font-medium text-[#d1d5db]">
                             {turn.nota_lance}/100
                           </span>
                         )}
@@ -437,10 +432,10 @@ export function ReportPage() {
                             <span
                               key={letter}
                               className={cn(
-                                'grid h-6 w-6 place-items-center rounded-md border text-[11px] font-bold uppercase',
+                                'grid h-6 w-6 place-items-center rounded-md border font-mono text-[11px] font-semibold uppercase',
                                 hit
                                   ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                                  : 'border-zinc-800 bg-zinc-950 text-zinc-600',
+                                  : 'border-[#262930] bg-[#111214] text-[#6b7280]',
                               )}
                             >
                               {letter}
@@ -451,27 +446,27 @@ export function ReportPage() {
                     </div>
 
                     <div className="space-y-2 text-sm">
-                      <p className="text-zinc-300">
-                        <strong className="text-zinc-100">{interviewer.nome}:</strong>{' '}
+                      <p className="text-[#d1d5db]">
+                        <strong className="text-[#f3f4f6]">{interviewer.nome}:</strong>{' '}
                         {turn.pergunta_ia}
                       </p>
-                      <p className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3 text-zinc-300">
-                        <strong className="text-emerald-400">Sua resposta:</strong>{' '}
+                      <p className="rounded-lg border border-[#24272f] bg-[#111214] p-3 text-[#d1d5db]">
+                        <strong className="text-[#f3f4f6]">Sua resposta:</strong>{' '}
                         {turn.resposta_usuario}
                       </p>
                     </div>
 
                     {turn.feedback_ia && (
-                      <p className="text-xs leading-relaxed text-zinc-400">
-                        <strong className="text-zinc-200">Análise do Recrutador:</strong>{' '}
+                      <p className="text-xs leading-relaxed text-[#9ca3af]">
+                        <strong className="text-[#e5e7eb]">Avaliação:</strong>{' '}
                         {turn.feedback_ia}
                       </p>
                     )}
 
                     {turn.resposta_ideal && (
-                      <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/5 p-3.5 text-xs leading-relaxed text-cyan-100 space-y-1">
-                        <p className="font-bold text-cyan-300 uppercase tracking-wider text-[11px]">
-                          Melhor Jogada Sugerida (ancorada no seu currículo)
+                      <div className="rounded-lg border border-[#24272f] border-l-2 border-l-cyan-400 bg-[#111214] p-3.5 text-xs leading-relaxed text-[#d1d5db] space-y-1">
+                        <p className="font-mono font-semibold text-cyan-300 uppercase tracking-wider text-[11px]">
+                          Melhor resposta sugerida (com base no seu currículo)
                         </p>
                         <p>{turn.resposta_ideal}</p>
                       </div>

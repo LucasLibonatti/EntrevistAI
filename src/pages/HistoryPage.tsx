@@ -8,22 +8,22 @@ import { cn } from '../lib/cn';
 import { listDemoInterviews } from '../lib/demoStorage';
 import type { InterviewSummary } from '../types/interview';
 
-const STATUS_BADGES: Record<string, { label: string; style: string }> = {
+const STATUS_META: Record<string, { label: string; dot: string }> = {
   em_andamento: {
     label: 'Em andamento',
-    style: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+    dot: 'bg-sky-400',
   },
   avaliando: {
     label: 'Avaliando',
-    style: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+    dot: 'bg-amber-400',
   },
   concluida: {
     label: 'Concluída',
-    style: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+    dot: 'bg-emerald-400',
   },
   cancelada: {
     label: 'Encerrada',
-    style: 'border-zinc-700 bg-zinc-800 text-zinc-300',
+    dot: 'bg-[#6b7280]',
   },
 };
 
@@ -76,20 +76,18 @@ export function HistoryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen bg-[#0f1012] text-[#f3f4f6]">
       <Navbar />
 
       <main className="mx-auto max-w-5xl px-5 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Histórico de Simulações</h1>
-            <p className="text-sm text-zinc-400">
-              Acompanhe suas entrevistas recentes e retome ou inicie novos treinos.
-            </p>
+            <h1 className="text-2xl font-bold tracking-tight">Histórico</h1>
+            <p className="text-sm text-[#9ca3af]">Suas simulações recentes.</p>
           </div>
           <Link
             to="/lobby"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] transition hover:bg-white"
           >
             <Plus size={15} />
             Nova simulação
@@ -97,65 +95,62 @@ export function HistoryPage() {
         </div>
 
         {error && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
             {error}
           </div>
         )}
 
         {loading ? (
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-8 text-center text-sm text-zinc-400">
+          <div className="rounded-xl border border-[#262930] bg-[#16181c] p-8 text-center text-sm text-[#9ca3af]">
             Carregando histórico...
           </div>
         ) : items.length === 0 ? (
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-10 text-center space-y-3">
-            <p className="text-base font-semibold text-zinc-200">
-              Você ainda não iniciou nenhuma simulação.
-            </p>
-            <p className="text-sm text-zinc-400">
-              Vá para o Lobby, escolha uma persona e faça sua primeira entrevista simulada.
+          <div className="rounded-xl border border-[#262930] bg-[#16181c] p-10 text-center space-y-3">
+            <p className="text-base font-semibold text-[#f3f4f6]">Nenhuma simulação ainda.</p>
+            <p className="text-sm text-[#9ca3af]">
+              Abra o lobby, escolha um entrevistador e faça sua primeira prática.
             </p>
             <div className="pt-2">
               <Link
                 to="/lobby"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-bold text-zinc-950"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] transition hover:bg-white"
               >
-                Ir para o Lobby
+                Ir para o lobby
               </Link>
             </div>
           </div>
         ) : (
           <div className="grid gap-3">
             {items.map((item) => {
-              const badge = STATUS_BADGES[item.status] ?? STATUS_BADGES.cancelada;
+              const statusMeta = STATUS_META[item.status] ?? STATUS_META.cancelada;
               return (
                 <article
                   key={item.id}
-                  className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  className="rounded-xl border border-[#262930] bg-[#16181c] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition hover:border-[#343842]"
                 >
                   <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={cn(
-                          'rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
-                          badge.style,
-                        )}
-                      >
-                        {badge.label}
+                    <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#d1d5db]">
+                        <span className={cn('h-1.5 w-1.5 rounded-full', statusMeta.dot)} />
+                        {statusMeta.label}
                       </span>
-                      <span className="text-xs font-medium text-emerald-400">
+                      <span className="text-[#6b7280]">·</span>
+                      <span className="font-medium text-[#e5e7eb]">
                         {item.interviewer_nome ?? item.interviewer_id}
                       </span>
-                      <span className="text-xs text-zinc-500 uppercase">{item.nivel}</span>
+                      <span className="font-mono text-[11px] uppercase text-[#6b7280]">
+                        {item.nivel}
+                      </span>
                     </div>
-                    <h2 className="text-base font-bold text-zinc-100">{item.empresa_vaga}</h2>
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-zinc-400">
+                    <h2 className="text-base font-semibold text-[#f3f4f6]">{item.empresa_vaga}</h2>
+                    <div className="flex flex-wrap items-center gap-4 font-mono text-xs text-[#9ca3af]">
                       <span className="inline-flex items-center gap-1">
                         <Clock size={13} />
                         {formatDuration(item.duracao_seg)}
                       </span>
                       {item.score_precisao !== null && (
-                        <span className="inline-flex items-center gap-1 text-amber-300 font-semibold">
-                          <Trophy size={13} />
+                        <span className="inline-flex items-center gap-1 text-[#f3f4f6] font-medium">
+                          <Trophy size={13} className="text-amber-300" />
                           Precisão: {item.score_precisao}%
                         </span>
                       )}
@@ -166,15 +161,15 @@ export function HistoryPage() {
                     {(item.status === 'concluida' || item.status === 'avaliando') && (
                       <Link
                         to={`/relatorio/${item.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] transition hover:bg-white"
                       >
                         <Trophy size={13} />
-                        Ver Relatório
+                        Ver relatório
                       </Link>
                     )}
                     <Link
                       to={`/entrevista/${item.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#2b2f38] bg-[#1c1f24] px-4 py-2 text-xs font-medium text-[#e5e7eb] transition hover:border-[#343842] hover:bg-[#23272e]"
                     >
                       <Play size={13} />
                       {item.status === 'em_andamento' ? 'Continuar sala' : 'Abrir sala'}

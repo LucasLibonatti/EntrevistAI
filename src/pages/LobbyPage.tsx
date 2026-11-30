@@ -7,7 +7,6 @@ import {
   MicOff,
   Play,
   RefreshCw,
-  Sparkles,
   Upload,
 } from 'lucide-react';
 import { Navigate, useNavigate } from 'react-router-dom';
@@ -27,18 +26,11 @@ Requisitos:
 Diferenciais:
 - Projetos em produção com testes automatizados e boas práticas de segurança.`;
 
-const SAMPLE_RESUME = `Ana Souza — Desenvolvedora Full-Stack Júnior.
+const SAMPLE_RESUME = `Ana Souza, Desenvolvedora Full-Stack Júnior.
 Experiência prática em projetos web com React, TypeScript, Node.js, PostgreSQL, APIs REST e Git/GitHub.
 Projetos principais:
 1. StudyFlow: plataforma web de estudos com autenticação segura, banco relacional PostgreSQL e testes automatizados.
 2. BookRadar: aplicação web de recomendação de leitura com backend serverless e integração com APIs de catálogo.`;
-
-const PRESSURE_COLORS: Record<number, string> = {
-  1: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
-  2: 'border-sky-500/40 bg-sky-500/10 text-sky-300',
-  3: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
-  4: 'border-rose-500/40 bg-rose-500/10 text-rose-300',
-};
 
 export function LobbyPage() {
   const { user, profile, interviewers, loading, demoMode, refreshProfile } = useAuth();
@@ -71,7 +63,7 @@ export function LobbyPage() {
   }
 
   const handleLoadExample = () => {
-    if (!empresaVaga.trim()) setEmpresaVaga('Desenvolvedor Full-Stack Júnior — Empresa Tech');
+    if (!empresaVaga.trim()) setEmpresaVaga('Desenvolvedor Full-Stack Júnior (Empresa Tech)');
     setNivel('junior');
     setDescricaoVaga(SAMPLE_JOB_DESCRIPTION);
     if (!curriculoUsado.trim()) setCurriculoDraft(SAMPLE_RESUME);
@@ -148,41 +140,39 @@ export function LobbyPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="min-h-screen bg-[#0f1012] text-[#f3f4f6]">
       <Navbar />
 
       <main className="mx-auto max-w-6xl px-5 py-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Lobby de Preparação
-            </h1>
-            <p className="text-sm text-zinc-400">
-              Escolha a personalidade do entrevistador, contextualize a vaga e confira câmera e som.
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Lobby</h1>
+            <p className="text-sm text-[#9ca3af]">
+              Escolha o estilo de entrevista, cole a vaga e confira seu áudio.
             </p>
           </div>
           <button
             type="button"
             onClick={handleLoadExample}
-            className="inline-flex items-center gap-1.5 self-start rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-200 transition hover:border-zinc-700 hover:bg-zinc-800 cursor-pointer"
+            className="inline-flex items-center gap-1.5 self-start rounded-lg border border-[#2b2f38] bg-[#16181c] px-3.5 py-2 text-xs font-medium text-[#e5e7eb] transition hover:border-[#343842] hover:bg-[#1c1f24] cursor-pointer"
           >
-            <Sparkles size={14} className="text-emerald-400" />
-            Carregar exemplo rápido
+            <FileText size={14} className="text-[#9ca3af]" />
+            Preencher exemplo
           </button>
         </div>
 
         {error && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
             {error}
           </div>
         )}
 
         <form onSubmit={handleStartInterview} className="grid gap-6 lg:grid-cols-12">
-          {/* Coluna Esquerda: Persona + Vaga + Currículo */}
+          {/* Coluna Esquerda: Entrevistador + Vaga + Currículo */}
           <div className="lg:col-span-7 space-y-6">
             <section className="space-y-3">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-400">
-                1. Selecione o Entrevistador
+              <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-[#9ca3af]">
+                1. Entrevistador
               </h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 {interviewers.map((persona) => {
@@ -193,55 +183,66 @@ export function LobbyPage() {
                       type="button"
                       onClick={() => setSelectedPersona(persona.id)}
                       className={cn(
-                        'text-left rounded-2xl border p-4 transition cursor-pointer space-y-2',
+                        'text-left rounded-xl border p-4 transition cursor-pointer space-y-2',
                         selected
-                          ? 'border-emerald-500 bg-emerald-500/10 shadow-lg shadow-emerald-950/30'
-                          : 'border-zinc-800 bg-zinc-900/60 hover:border-zinc-700',
+                          ? 'border-[#f3f4f6] bg-[#1c1f24]'
+                          : 'border-[#262930] bg-[#16181c] hover:border-[#353942]',
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-zinc-100">{persona.nome}</span>
-                        <span
-                          className={cn(
-                            'rounded-full border px-2 py-0.5 text-[10px] font-semibold',
-                            PRESSURE_COLORS[persona.nivel_pressao] ?? PRESSURE_COLORS[1],
-                          )}
+                        <span className="font-semibold text-[#f3f4f6]">{persona.nome}</span>
+                        <div
+                          className="flex items-center gap-1.5"
+                          title={`Pressão ${persona.nivel_pressao} de 4`}
                         >
-                          Pressão {persona.nivel_pressao}/4
-                        </span>
+                          <div className="flex items-center gap-0.5" aria-hidden="true">
+                            {[1, 2, 3, 4].map((step) => (
+                              <span
+                                key={step}
+                                className={cn(
+                                  'h-2 w-1 rounded-xs',
+                                  step <= persona.nivel_pressao ? 'bg-[#f3f4f6]' : 'bg-[#2a2e37]',
+                                )}
+                              />
+                            ))}
+                          </div>
+                          <span className="font-mono text-[10px] text-[#9ca3af]">
+                            {persona.nivel_pressao}/4
+                          </span>
+                        </div>
                       </div>
-                      <p className="text-xs font-medium text-emerald-400">{persona.titulo}</p>
-                      <p className="text-xs leading-relaxed text-zinc-400">{persona.descricao}</p>
+                      <p className="text-xs text-[#9ca3af]">{persona.titulo}</p>
+                      <p className="text-xs leading-relaxed text-[#9ca3af]">{persona.descricao}</p>
                     </button>
                   );
                 })}
               </div>
             </section>
 
-            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 space-y-4">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-400">
-                2. Contexto da Vaga & Currículo
+            <section className="rounded-xl border border-[#262930] bg-[#16181c] p-5 space-y-4">
+              <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-[#9ca3af]">
+                2. Vaga e currículo
               </h2>
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <label className="sm:col-span-2 block space-y-1.5">
-                  <span className="text-xs font-medium text-zinc-300">Empresa e Cargo</span>
+                  <span className="text-xs font-medium text-[#d1d5db]">Empresa e cargo</span>
                   <input
                     type="text"
                     required
                     value={empresaVaga}
                     onChange={(e) => setEmpresaVaga(e.target.value)}
                     placeholder="Ex.: Desenvolvedor Júnior na Empresa Tech"
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+                    className="w-full rounded-lg border border-[#262930] bg-[#0f1012] px-3.5 py-2.5 text-sm text-[#f3f4f6] outline-none focus:border-[#9ca3af]"
                   />
                 </label>
 
                 <label className="block space-y-1.5">
-                  <span className="text-xs font-medium text-zinc-300">Nível</span>
+                  <span className="text-xs font-medium text-[#d1d5db]">Nível</span>
                   <select
                     value={nivel}
                     onChange={(e) => setNivel(e.target.value as SeniorityLevel)}
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+                    className="w-full rounded-lg border border-[#262930] bg-[#0f1012] px-3 py-2.5 text-sm text-[#f3f4f6] outline-none focus:border-[#9ca3af]"
                   >
                     <option value="estagio">Estágio</option>
                     <option value="junior">Júnior</option>
@@ -253,27 +254,27 @@ export function LobbyPage() {
               </div>
 
               <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-zinc-300">Descrição da Vaga</span>
+                <span className="text-xs font-medium text-[#d1d5db]">Descrição da vaga</span>
                 <textarea
                   required
                   rows={4}
                   value={descricaoVaga}
                   onChange={(e) => setDescricaoVaga(e.target.value)}
                   placeholder="Cole os requisitos, responsabilidades e tecnologias da vaga..."
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-500 resize-y"
+                  className="w-full rounded-lg border border-[#262930] bg-[#0f1012] px-3.5 py-2.5 text-sm text-[#f3f4f6] outline-none focus:border-[#9ca3af] resize-y"
                 />
               </label>
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
-                    <FileText size={14} className="text-zinc-400" />
-                    Seu Currículo (texto)
+                  <span className="text-xs font-medium text-[#d1d5db] flex items-center gap-1.5">
+                    <FileText size={14} className="text-[#9ca3af]" />
+                    Seu currículo (texto)
                   </span>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400 hover:text-emerald-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#e5e7eb] hover:text-white cursor-pointer"
                   >
                     <Upload size={13} />
                     Importar .txt / .md
@@ -291,41 +292,41 @@ export function LobbyPage() {
                   rows={5}
                   value={curriculoUsado}
                   onChange={(e) => setCurriculoDraft(e.target.value)}
-                  placeholder="Cole seu resumo, experiências, projetos e stack..."
-                  className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-500 resize-y"
+                  placeholder="Cole seu resumo, experiências, projetos e tecnologias..."
+                  className="w-full rounded-lg border border-[#262930] bg-[#0f1012] px-3.5 py-2.5 text-sm text-[#f3f4f6] outline-none focus:border-[#9ca3af] resize-y"
                 />
-                <label className="inline-flex items-center gap-2 pt-1 text-xs text-zinc-400 cursor-pointer">
+                <label className="inline-flex items-center gap-2 pt-1 text-xs text-[#9ca3af] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={salvarPadrao}
                     onChange={(e) => setSalvarPadrao(e.target.checked)}
-                    className="rounded border-zinc-700 bg-zinc-950 accent-emerald-500"
+                    className="rounded border-[#2b2f38] bg-[#0f1012] accent-[#f3f4f6]"
                   />
-                  Salvar como meu currículo padrão para próximas simulações
+                  Salvar como currículo padrão para próximas simulações
                 </label>
               </div>
             </section>
           </div>
 
-          {/* Coluna Direita: Check-in de Webcam & Microfone */}
+          {/* Coluna Direita: Câmera e Microfone */}
           <div className="lg:col-span-5 space-y-4">
-            <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 space-y-4 sticky top-20">
+            <section className="rounded-xl border border-[#262930] bg-[#16181c] p-5 space-y-4 sticky top-20">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-400">
-                  3. Check-in de Equipamentos
+                <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-[#9ca3af]">
+                  3. Câmera e microfone
                 </h2>
                 <button
                   type="button"
                   onClick={() => void media.startMedia()}
                   disabled={media.isInitializing}
-                  className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs text-[#9ca3af] hover:text-[#f3f4f6] cursor-pointer"
                 >
                   <RefreshCw size={13} className={media.isInitializing ? 'animate-spin' : ''} />
                   Recarregar
                 </button>
               </div>
 
-              <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
+              <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-[#262930] bg-[#111214]">
                 {media.stream && media.cameraEnabled ? (
                   <video
                     ref={videoRef}
@@ -335,10 +336,10 @@ export function LobbyPage() {
                     className="h-full w-full object-cover scale-x-[-1]"
                   />
                 ) : (
-                  <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-500 p-4 text-center">
-                    <CameraOff size={28} />
+                  <div className="flex h-full flex-col items-center justify-center gap-2 text-[#6b7280] p-4 text-center">
+                    <CameraOff size={26} />
                     <span className="text-xs">
-                      {media.permissionError ?? 'Câmera desligada no momento'}
+                      {media.permissionError ?? 'Câmera desligada'}
                     </span>
                   </div>
                 )}
@@ -351,7 +352,7 @@ export function LobbyPage() {
                     className={cn(
                       'grid h-10 w-10 place-items-center rounded-full border transition cursor-pointer',
                       media.micEnabled
-                        ? 'border-zinc-700 bg-zinc-900/90 text-zinc-100 hover:bg-zinc-800'
+                        ? 'border-[#2d313a] bg-[#1c1f24]/90 text-[#f3f4f6] hover:bg-[#252932]'
                         : 'border-rose-500/50 bg-rose-600 text-white hover:bg-rose-500',
                     )}
                   >
@@ -364,7 +365,7 @@ export function LobbyPage() {
                     className={cn(
                       'grid h-10 w-10 place-items-center rounded-full border transition cursor-pointer',
                       media.cameraEnabled
-                        ? 'border-zinc-700 bg-zinc-900/90 text-zinc-100 hover:bg-zinc-800'
+                        ? 'border-[#2d313a] bg-[#1c1f24]/90 text-[#f3f4f6] hover:bg-[#252932]'
                         : 'border-rose-500/50 bg-rose-600 text-white hover:bg-rose-500',
                     )}
                   >
@@ -373,15 +374,16 @@ export function LobbyPage() {
                 </div>
               </div>
 
-              {/* Barra de Nível do Microfone */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-zinc-400">
+                <div className="flex items-center justify-between text-xs text-[#9ca3af]">
                   <span>Nível do microfone</span>
-                  <span>{media.micEnabled ? `${media.audioLevel}%` : 'Mudo'}</span>
+                  <span className="font-mono">
+                    {media.micEnabled ? `${media.audioLevel}%` : 'Mudo'}
+                  </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-800">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#262930]">
                   <div
-                    className="h-full rounded-full bg-emerald-500 transition-all duration-75"
+                    className="h-full rounded-full bg-emerald-400 transition-all duration-75"
                     style={{ width: `${media.micEnabled ? media.audioLevel : 0}%` }}
                   />
                 </div>
@@ -391,14 +393,14 @@ export function LobbyPage() {
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {media.devices.audios.length > 1 && (
                     <label className="block space-y-1">
-                      <span className="text-[11px] text-zinc-400">Microfone</span>
+                      <span className="text-[11px] text-[#9ca3af]">Microfone</span>
                       <select
                         value={media.selectedAudioId}
                         onChange={(e) => {
                           media.setSelectedAudioId(e.target.value);
                           void media.startMedia(undefined, e.target.value);
                         }}
-                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200"
+                        className="w-full rounded-lg border border-[#262930] bg-[#0f1012] px-2.5 py-1.5 text-xs text-[#f3f4f6]"
                       >
                         {media.devices.audios.map((d, idx) => (
                           <option key={d.deviceId || idx} value={d.deviceId}>
@@ -410,14 +412,14 @@ export function LobbyPage() {
                   )}
                   {media.devices.videos.length > 1 && (
                     <label className="block space-y-1">
-                      <span className="text-[11px] text-zinc-400">Câmera</span>
+                      <span className="text-[11px] text-[#9ca3af]">Câmera</span>
                       <select
                         value={media.selectedVideoId}
                         onChange={(e) => {
                           media.setSelectedVideoId(e.target.value);
                           void media.startMedia(e.target.value, undefined);
                         }}
-                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200"
+                        className="w-full rounded-lg border border-[#262930] bg-[#0f1012] px-2.5 py-1.5 text-xs text-[#f3f4f6]"
                       >
                         {media.devices.videos.map((d, idx) => (
                           <option key={d.deviceId || idx} value={d.deviceId}>
@@ -433,10 +435,10 @@ export function LobbyPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3.5 text-sm font-bold text-zinc-950 shadow-lg shadow-emerald-950/50 transition hover:bg-emerald-400 disabled:opacity-50 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#f3f4f6] px-5 py-3 text-sm font-semibold text-[#0f1012] transition hover:bg-white disabled:opacity-50 cursor-pointer"
               >
-                <Play size={16} fill="currentColor" />
-                <span>{submitting ? 'Preparando sala...' : 'Participar agora'}</span>
+                <Play size={15} fill="currentColor" />
+                <span>{submitting ? 'Preparando sala...' : 'Entrar na sala'}</span>
               </button>
             </section>
           </div>

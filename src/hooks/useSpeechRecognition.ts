@@ -76,7 +76,7 @@ export function useSpeechRecognition() {
       const Ctor = getSpeechRecognitionCtor();
       if (!Ctor) {
         setRecognitionError(
-          'Reconhecimento ao vivo indisponível neste navegador. Use o modo STT: Nuvem.',
+          'Reconhecimento ao vivo indisponível neste navegador. Use o modo Voz: Nuvem.',
         );
         return false;
       }

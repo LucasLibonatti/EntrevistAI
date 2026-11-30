@@ -10,9 +10,9 @@ interface ToastItem {
 }
 
 const TOAST_STYLES: Record<ToastKind, string> = {
-  success: 'border-emerald-500/40 bg-zinc-900 text-emerald-200',
-  error: 'border-rose-500/40 bg-zinc-900 text-rose-200',
-  info: 'border-sky-500/40 bg-zinc-900 text-sky-200',
+  success: 'border-emerald-500/30 bg-[#16181c]/95 text-emerald-200',
+  error: 'border-rose-500/30 bg-[#16181c]/95 text-rose-200',
+  info: 'border-[#343842] bg-[#16181c]/95 text-[#e5e7eb]',
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -66,7 +66,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={item.id}
             role="status"
             className={cn(
-              'pointer-events-auto flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs shadow-2xl backdrop-blur',
+              'pointer-events-auto flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs shadow-xl backdrop-blur',
               TOAST_STYLES[item.kind],
             )}
           >
@@ -77,14 +77,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-400" />
             )}
             {item.kind === 'info' && (
-              <Info size={16} className="mt-0.5 shrink-0 text-sky-400" />
+              <Info size={16} className="mt-0.5 shrink-0 text-[#9ca3af]" />
             )}
             <span className="flex-1 leading-relaxed">{item.message}</span>
             <button
               type="button"
               onClick={() => dismiss(item.id)}
               aria-label="Fechar notificação"
-              className="rounded-md p-0.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 cursor-pointer"
+              className="rounded-md p-0.5 text-[#9ca3af] hover:bg-[#22252b] hover:text-[#f3f4f6] cursor-pointer"
             >
               <X size={14} />
             </button>

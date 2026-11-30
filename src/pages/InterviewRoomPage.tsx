@@ -12,7 +12,6 @@ import {
   MicOff,
   PhoneOff,
   Send,
-  Sparkles,
   Square,
   Volume2,
   VolumeX,
@@ -278,7 +277,7 @@ export function InterviewRoomPage() {
         speechRec.startListening(() => {
           setVoiceInputMode('cloud');
           toast.info(
-            'Seu navegador bloqueou a voz ao vivo. Trocado para STT: Nuvem (Whisper).',
+            'O navegador bloqueou a voz ao vivo. Alternado para reconhecimento na nuvem.',
           );
           void recorder.startRecording(media.stream);
         });
@@ -288,7 +287,7 @@ export function InterviewRoomPage() {
       const transcript = speechRec.stopListening();
       if (!transcript) {
         setActionError(
-          'Não detectei fala. Tente falar mais perto do microfone ou troque para STT: Nuvem.',
+          'Não detectei fala. Chegue mais perto do microfone ou troque para Voz: Nuvem.',
         );
         return;
       }
@@ -298,7 +297,7 @@ export function InterviewRoomPage() {
 
     if (demoMode) {
       setActionError(
-        'Você está no Modo Local. Crie ou entre na sua conta Neon para transcrever áudio com o Groq Whisper, ou envie sua resposta por texto.',
+        'No modo local, digite sua resposta ou entre na sua conta para transcrever áudio na nuvem.',
       );
       return;
     }
@@ -315,14 +314,7 @@ export function InterviewRoomPage() {
       return;
     }
 
-    if (demoMode) {
-      setActionError(
-        'No Modo Local sem servidor, use "Voz ao vivo" (Chrome/Edge) ou digite sua resposta.',
-      );
-      return;
-    }
-
-    setProcessingStep('Transcrevendo sua fala na nuvem...');
+    setProcessingStep('Transcrevendo sua fala...');
     try {
       const stt = await transcribeAudio(audioBlob, interview.id);
       if (!stt.text) {
@@ -388,7 +380,7 @@ export function InterviewRoomPage() {
     recorder.cancelRecording();
     media.stopMedia();
     setConfirmExitOpen(false);
-    setProcessingStep('Gerando análise pós-jogo estilo Chess.com...');
+    setProcessingStep('Gerando análise das suas respostas...');
 
     try {
       if (demoMode) {
@@ -396,7 +388,7 @@ export function InterviewRoomPage() {
       } else {
         await evaluateInterview(interview.id, elapsedSec);
       }
-      toast.success('Relatório pós-jogo gerado!');
+      toast.success('Relatório gerado!');
       navigate(`/relatorio/${interview.id}`);
     } catch (err) {
       setProcessingStep(null);
@@ -427,26 +419,26 @@ export function InterviewRoomPage() {
 
   if (loadingRoom) {
     return (
-      <div className="min-h-screen grid place-items-center bg-zinc-950 text-zinc-300 text-sm">
-        Preparando sala estilo Google Meet...
+      <div className="min-h-screen grid place-items-center bg-[#111214] text-[#9ca3af] text-sm">
+        Preparando sala...
       </div>
     );
   }
 
   if (roomError || !interview || !interviewer) {
     return (
-      <div className="min-h-screen grid place-items-center bg-zinc-950 p-6 text-zinc-100">
-        <div className="max-w-md rounded-2xl border border-zinc-800 bg-zinc-900 p-6 text-center space-y-4">
-          <h1 className="text-lg font-bold">Sala indisponível</h1>
-          <p className="text-sm text-zinc-400">
+      <div className="min-h-screen grid place-items-center bg-[#111214] p-6 text-[#f3f4f6]">
+        <div className="max-w-md rounded-xl border border-[#262930] bg-[#16181c] p-6 text-center space-y-4">
+          <h1 className="text-lg font-semibold">Sala indisponível</h1>
+          <p className="text-sm text-[#9ca3af]">
             {roomError ?? 'Não foi possível localizar esta simulação.'}
           </p>
           <button
             type="button"
             onClick={() => navigate('/lobby')}
-            className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-zinc-950 cursor-pointer"
+            className="rounded-lg bg-[#f3f4f6] px-4 py-2 text-sm font-semibold text-[#0f1012] hover:bg-white cursor-pointer"
           >
-            Voltar para o Lobby
+            Voltar para o lobby
           </button>
         </div>
       </div>
@@ -456,35 +448,30 @@ export function InterviewRoomPage() {
   const isFinished = interview.status !== 'em_andamento';
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#111214] text-[#f3f4f6]">
       {/* Top Bar */}
-      <header className="flex items-center justify-between gap-3 border-b border-zinc-800/80 bg-zinc-950 px-5 py-3">
+      <header className="flex items-center justify-between gap-3 border-b border-[#22252b] bg-[#111214] px-5 py-3">
         <div className="flex items-center gap-3 min-w-0">
-          <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-300 shrink-0">
-            <Sparkles size={13} />
+          <span className="inline-flex items-center rounded-md border border-[#2b2f38] bg-[#181a1f] px-2.5 py-1 text-xs font-medium text-[#e5e7eb] shrink-0">
             {interviewer.nome}
           </span>
-          <h1 className="truncate text-sm font-semibold text-zinc-200">
+          <h1 className="truncate text-sm font-medium text-[#d1d5db]">
             {interview.empresa_vaga}
           </h1>
           {currentTurn && (
-            <span className="hidden sm:inline-block rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 text-[11px] text-zinc-400">
+            <span className="hidden sm:inline-block rounded-md border border-[#262930] bg-[#16181c] px-2.5 py-0.5 font-mono text-[11px] text-[#9ca3af]">
               Turno {currentTurn.ordem} · {STAGE_LABELS[currentTurn.etapa] ?? currentTurn.etapa}
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <span className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 font-mono text-xs text-zinc-300">
+          <span className="rounded-md border border-[#262930] bg-[#16181c] px-2.5 py-1 font-mono text-xs text-[#e5e7eb]">
             {formatClock(elapsedSec)}
           </span>
-          <span className="hidden md:inline-block text-[11px] text-zinc-500">
-            {demoMode
-              ? 'Sessão Local'
-              : tts.activeProvider === 'edge'
-                ? 'Voz: Edge Neural'
-                : 'Neon + Voz'}
-          </span>
+          {demoMode && (
+            <span className="hidden md:inline-block text-[11px] text-[#6b7280]">Modo local</span>
+          )}
         </div>
       </header>
 
@@ -492,11 +479,11 @@ export function InterviewRoomPage() {
       <div className="flex flex-1 min-h-0 overflow-hidden p-4 gap-4">
         <div className="relative flex flex-1 flex-col min-w-0 gap-3">
           {isFinished && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2b2f38] bg-[#16181c] px-4 py-3 text-sm">
               <div>
-                <p className="font-bold text-emerald-200">Entrevista finalizada!</p>
-                <p className="text-xs text-emerald-200/80">
-                  Confira seu Score de Precisão e a Melhor Jogada Sugerida no relatório Chess.com.
+                <p className="font-semibold text-[#f3f4f6]">Entrevista finalizada</p>
+                <p className="text-xs text-[#9ca3af]">
+                  Veja sua precisão geral e as sugestões de resposta no relatório.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -504,16 +491,16 @@ export function InterviewRoomPage() {
                   <button
                     type="button"
                     onClick={() => void handleFinishAndEvaluate()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] transition hover:bg-white cursor-pointer"
                   >
                     <Crown size={14} />
-                    Ver Relatório Chess.com
+                    Ver relatório
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => navigate('/historico')}
-                  className="rounded-xl border border-emerald-500/40 px-3 py-2 text-xs font-semibold text-emerald-200 cursor-pointer"
+                  className="rounded-lg border border-[#2b2f38] bg-[#1c1f24] px-3 py-2 text-xs font-medium text-[#e5e7eb] hover:bg-[#23272e] cursor-pointer"
                 >
                   Histórico
                 </button>
@@ -523,8 +510,8 @@ export function InterviewRoomPage() {
 
           <div className="grid flex-1 min-h-0 gap-4 md:grid-cols-2">
             {/* Tile Entrevistador */}
-            <section className="relative flex flex-col items-center justify-center overflow-hidden rounded-3xl border border-zinc-800 bg-gradient-to-b from-zinc-900 to-zinc-950 p-6">
-              <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950/80 px-3 py-1 text-xs text-zinc-300">
+            <section className="relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-[#24272f] bg-[#181a1f] p-6">
+              <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full border border-[#2b2f38] bg-[#111214]/85 px-3 py-1 text-xs text-[#d1d5db]">
                 <span
                   className={cn(
                     'h-2 w-2 rounded-full',
@@ -532,12 +519,12 @@ export function InterviewRoomPage() {
                       ? 'bg-emerald-400 animate-pulse'
                       : tts.isWaitingPause
                         ? 'bg-amber-400 animate-pulse'
-                        : 'bg-zinc-500',
+                        : 'bg-[#6b7280]',
                   )}
                 />
                 <span>
                   {tts.isWaitingPause
-                    ? 'Silêncio estratégico...'
+                    ? 'Pausa estratégica...'
                     : EXPRESSION_LABELS[currentTurn?.expressao_ia ?? 'neutro']}
                 </span>
               </div>
@@ -550,18 +537,18 @@ export function InterviewRoomPage() {
                 speechPulse={tts.speechPulse}
               />
 
-              <div className="mt-3 text-center space-y-1">
-                <p className="text-lg font-bold text-zinc-100">{interviewer.nome}</p>
-                <p className="text-xs text-zinc-400">{interviewer.titulo}</p>
+              <div className="mt-3 text-center space-y-0.5">
+                <p className="text-base font-semibold text-[#f3f4f6]">{interviewer.nome}</p>
+                <p className="text-xs text-[#9ca3af]">{interviewer.titulo}</p>
               </div>
 
-              <div className="absolute bottom-4 left-4 rounded-lg bg-black/50 px-2.5 py-1 text-xs font-medium text-zinc-200 backdrop-blur">
-                {interviewer.nome} (IA)
+              <div className="absolute bottom-4 left-4 rounded-md bg-black/55 px-2.5 py-1 text-xs font-medium text-[#e5e7eb] backdrop-blur">
+                {interviewer.nome}
               </div>
             </section>
 
             {/* Tile Candidato */}
-            <section className="relative flex items-center justify-center overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-900">
+            <section className="relative flex items-center justify-center overflow-hidden rounded-xl border border-[#24272f] bg-[#181a1f]">
               {media.stream && media.cameraEnabled ? (
                 <video
                   ref={videoRef}
@@ -571,24 +558,24 @@ export function InterviewRoomPage() {
                   className="h-full w-full object-cover scale-x-[-1]"
                 />
               ) : (
-                <div className="flex flex-col items-center gap-2 text-zinc-400">
-                  <div className="grid h-20 w-20 place-items-center rounded-full bg-zinc-800 text-xl font-bold text-zinc-200">
+                <div className="flex flex-col items-center gap-2 text-[#9ca3af]">
+                  <div className="grid h-18 w-18 place-items-center rounded-full bg-[#24272f] text-lg font-semibold text-[#e5e7eb]">
                     {(user?.name ?? 'C').slice(0, 2).toUpperCase()}
                   </div>
-                  <span className="text-xs text-zinc-500">Câmera desligada</span>
+                  <span className="text-xs text-[#6b7280]">Câmera desligada</span>
                 </div>
               )}
 
               {isListeningOrRecording && (
-                <div className="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-rose-600/90 px-3 py-1 text-xs font-bold text-white shadow">
+                <div className="absolute top-4 right-4 inline-flex items-center gap-1.5 rounded-full bg-rose-600/95 px-3 py-1 font-mono text-xs font-medium text-white shadow">
                   <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
                   {speechRec.isListening
-                    ? 'Ouvindo ao vivo...'
+                    ? 'Ouvindo...'
                     : `Gravando ${formatClock(recorder.recordingSec)}`}
                 </div>
               )}
 
-              <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-lg bg-black/60 px-2.5 py-1 text-xs font-medium text-zinc-200 backdrop-blur">
+              <div className="absolute bottom-4 left-4 flex items-center gap-2 rounded-md bg-black/55 px-2.5 py-1 text-xs font-medium text-[#e5e7eb] backdrop-blur">
                 {media.micEnabled ? (
                   <Mic size={13} className="text-emerald-400" />
                 ) : (
@@ -601,12 +588,12 @@ export function InterviewRoomPage() {
 
           {/* Legendas em Tempo Real (CC) */}
           {captionsOn && currentTurn && (
-            <div className="mx-auto w-full max-w-3xl rounded-2xl border border-zinc-800 bg-zinc-900/95 px-5 py-3 shadow-lg flex items-start justify-between gap-3">
+            <div className="mx-auto w-full max-w-3xl rounded-xl border border-[#262930] bg-[#16181c]/95 px-5 py-3 shadow-lg flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400 mb-0.5">
+                <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#9ca3af] mb-0.5">
                   {interviewer.nome}
                 </p>
-                <p className="text-sm leading-relaxed text-zinc-100">{currentTurn.pergunta_ia}</p>
+                <p className="text-sm leading-relaxed text-[#f3f4f6]">{currentTurn.pergunta_ia}</p>
               </div>
               {tts.supported && (
                 <button
@@ -618,10 +605,10 @@ export function InterviewRoomPage() {
                     })
                   }
                   className={cn(
-                    'shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer transition',
+                    'shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition',
                     tts.autoplayBlocked
-                      ? 'border-emerald-500 bg-emerald-500 text-zinc-950 hover:bg-emerald-400'
-                      : 'border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700',
+                      ? 'border-[#f3f4f6] bg-[#f3f4f6] text-[#0f1012] hover:bg-white'
+                      : 'border-[#2b2f38] bg-[#1c1f24] text-[#e5e7eb] hover:bg-[#23272e]',
                   )}
                 >
                   {tts.autoplayBlocked ? 'Ouvir voz' : 'Repetir voz'}
@@ -631,8 +618,8 @@ export function InterviewRoomPage() {
           )}
 
           {speechRec.isListening && (
-            <div className="mx-auto w-full max-w-3xl rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-100">
-              <strong className="text-emerald-300">Você (ao vivo):</strong>{' '}
+            <div className="mx-auto w-full max-w-3xl rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-100">
+              <strong className="text-emerald-300">Você:</strong>{' '}
               {speechRec.fullTranscript || 'Pode começar a falar...'}
             </div>
           )}
@@ -644,9 +631,9 @@ export function InterviewRoomPage() {
             processingStep) && (
             <div
               className={cn(
-                'mx-auto w-full max-w-3xl rounded-xl border px-4 py-2 text-xs flex items-center gap-2',
+                'mx-auto w-full max-w-3xl rounded-lg border px-4 py-2 text-xs flex items-center gap-2',
                 processingStep
-                  ? 'border-sky-500/30 bg-sky-500/10 text-sky-200'
+                  ? 'border-[#2b2f38] bg-[#16181c] text-[#d1d5db]'
                   : 'border-rose-500/30 bg-rose-500/10 text-rose-200',
               )}
             >
@@ -671,14 +658,14 @@ export function InterviewRoomPage() {
           />
         )}
         {sidePanelOpen && (
-          <aside className="fixed inset-y-0 right-0 z-50 flex w-80 max-w-[90vw] flex-col border-l border-zinc-800 bg-zinc-900 shadow-2xl lg:static lg:z-auto lg:w-80 xl:w-96 lg:rounded-3xl lg:border lg:bg-zinc-900/60 overflow-hidden">
-            <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
-              <h2 className="text-sm font-bold text-zinc-200">Transcrição & Coach</h2>
+          <aside className="fixed inset-y-0 right-0 z-50 flex w-80 max-w-[90vw] flex-col border-l border-[#262930] bg-[#16181c] shadow-2xl lg:static lg:z-auto lg:w-80 xl:w-96 lg:rounded-xl lg:border overflow-hidden">
+            <div className="flex items-center justify-between border-b border-[#22252b] px-4 py-3">
+              <h2 className="text-sm font-semibold text-[#f3f4f6]">Transcrição e dicas</h2>
               <button
                 type="button"
                 onClick={() => setSidePanelOpen(false)}
                 aria-label="Fechar painel lateral"
-                className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200 cursor-pointer"
+                className="rounded-lg p-1 text-[#9ca3af] hover:bg-[#1c1f24] hover:text-[#f3f4f6] cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -686,14 +673,14 @@ export function InterviewRoomPage() {
 
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {hintOpen && (
-                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs font-bold text-amber-300">
+                <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs font-semibold text-amber-300">
                     <span className="inline-flex items-center gap-1.5">
                       <Lightbulb size={14} />
-                      Coach Tático
+                      Dica rápida
                     </span>
                     {activeHint?.alerta_pegadinha && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] text-rose-200">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 text-[10px] text-rose-200">
                         <AlertTriangle size={11} />
                         Pegadinha
                       </span>
@@ -701,26 +688,27 @@ export function InterviewRoomPage() {
                   </div>
 
                   {loadingHint ? (
-                    <p className="text-xs text-amber-100/80">Analisando intenção da pergunta...</p>
+                    <p className="text-xs text-[#d1d5db]">Analisando intenção da pergunta...</p>
                   ) : activeHint ? (
-                    <div className="space-y-2 text-xs text-amber-100/90">
+                    <div className="space-y-2 text-xs text-[#d1d5db]">
                       <p>
-                        <strong>Intenção:</strong> {activeHint.intencao_recrutador}
+                        <strong className="text-[#f3f4f6]">Intenção:</strong>{' '}
+                        {activeHint.intencao_recrutador}
                       </p>
                       <ul className="list-disc pl-4 space-y-0.5">
                         {activeHint.estrutura_sugerida.map((step, i) => (
                           <li key={i}>{step}</li>
                         ))}
                       </ul>
-                      <p className="text-[11px] text-emerald-200">
-                        <strong>Gancho do CV:</strong> {activeHint.gancho_do_curriculo}
+                      <p className="text-[11px] text-emerald-300">
+                        <strong>Gancho do currículo:</strong> {activeHint.gancho_do_curriculo}
                       </p>
-                      <p className="text-[11px] text-rose-200">
+                      <p className="text-[11px] text-rose-300">
                         <strong>Evite:</strong> {activeHint.evite}
                       </p>
                     </div>
                   ) : (
-                    <p className="text-xs text-amber-100/80">
+                    <p className="text-xs text-[#d1d5db]">
                       {currentTurn?.dica_interna ??
                         'Estruture sua resposta em Situação, Tarefa, Ação e Resultado.'}
                     </p>
@@ -732,18 +720,18 @@ export function InterviewRoomPage() {
                 {turns.map((turn) => (
                   <div
                     key={turn.id}
-                    className="rounded-2xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-2"
+                    className="rounded-xl border border-[#24272f] bg-[#111214] p-3.5 space-y-2"
                   >
-                    <div className="flex items-center justify-between text-[11px] text-zinc-500">
-                      <span className="font-semibold text-emerald-400">
+                    <div className="flex items-center justify-between font-mono text-[11px] text-[#6b7280]">
+                      <span className="font-medium text-[#d1d5db]">
                         Turno {turn.ordem} · {interviewer.nome}
                       </span>
                       <span>{STAGE_LABELS[turn.etapa] ?? turn.etapa}</span>
                     </div>
-                    <p className="text-xs leading-relaxed text-zinc-200">{turn.pergunta_ia}</p>
+                    <p className="text-xs leading-relaxed text-[#e5e7eb]">{turn.pergunta_ia}</p>
                     {turn.resposta_usuario && (
-                      <p className="border-t border-zinc-800 pt-2 text-xs text-zinc-400">
-                        <strong className="text-zinc-300">Você:</strong> {turn.resposta_usuario}
+                      <p className="border-t border-[#22252b] pt-2 text-xs text-[#9ca3af]">
+                        <strong className="text-[#d1d5db]">Você:</strong> {turn.resposta_usuario}
                       </p>
                     )}
                   </div>
@@ -753,7 +741,7 @@ export function InterviewRoomPage() {
 
             <form
               onSubmit={handleTextSubmit}
-              className="border-t border-zinc-800 p-3.5 space-y-2 bg-zinc-950/60"
+              className="border-t border-[#22252b] p-3.5 space-y-2 bg-[#111214]/60"
             >
               <textarea
                 rows={3}
@@ -761,12 +749,12 @@ export function InterviewRoomPage() {
                 value={draftAnswer}
                 onChange={(e) => setDraftAnswer(e.target.value)}
                 placeholder="Digite sua resposta ou use o botão Falar resposta abaixo..."
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-200 outline-none focus:border-emerald-500 resize-none disabled:opacity-50"
+                className="w-full rounded-lg border border-[#262930] bg-[#0f1012] px-3 py-2 text-xs text-[#f3f4f6] outline-none focus:border-[#9ca3af] resize-none disabled:opacity-50"
               />
               <button
                 type="submit"
                 disabled={isFinished || !draftAnswer.trim() || Boolean(processingStep)}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-45 cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#f3f4f6] px-3 py-2 text-xs font-semibold text-[#0f1012] transition hover:bg-white disabled:opacity-45 cursor-pointer"
               >
                 <Send size={13} />
                 Enviar resposta
@@ -777,7 +765,7 @@ export function InterviewRoomPage() {
       </div>
 
       {/* Bottom Meet Controls */}
-      <footer className="border-t border-zinc-800/80 bg-zinc-950 px-5 py-3.5">
+      <footer className="border-t border-[#22252b] bg-[#111214] px-5 py-3.5">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-2.5 sm:gap-3">
           {speechRec.supported && (
             <button
@@ -786,10 +774,10 @@ export function InterviewRoomPage() {
               onClick={() =>
                 setVoiceInputMode((prev) => (prev === 'browser' ? 'cloud' : 'browser'))
               }
-              title="Alternar reconhecimento de voz (Navegador grátis ao vivo vs Nuvem HF/Groq)"
-              className="hidden sm:inline-flex h-10 items-center rounded-full border border-zinc-800 bg-zinc-900 px-3 text-[11px] font-medium text-zinc-300 hover:border-zinc-700 disabled:opacity-45 cursor-pointer"
+              title="Alternar reconhecimento de voz (Navegador ao vivo ou Nuvem)"
+              className="hidden sm:inline-flex h-10 items-center rounded-full border border-[#2d313a] bg-[#1c1f24] px-3 text-[11px] font-medium text-[#d1d5db] hover:border-[#3a404c] disabled:opacity-45 cursor-pointer"
             >
-              {voiceInputMode === 'browser' ? 'STT: Ao vivo' : 'STT: Nuvem'}
+              {voiceInputMode === 'browser' ? 'Voz: Navegador' : 'Voz: Nuvem'}
             </button>
           )}
 
@@ -799,15 +787,15 @@ export function InterviewRoomPage() {
             onClick={() => void handleToggleVoiceRecord()}
             aria-label={isListeningOrRecording ? 'Parar e enviar fala' : 'Falar resposta'}
             className={cn(
-              'inline-flex h-12 items-center gap-2 rounded-full px-5 text-xs sm:text-sm font-bold transition cursor-pointer disabled:opacity-45',
+              'inline-flex h-11 items-center gap-2 rounded-full px-5 text-xs sm:text-sm font-semibold transition cursor-pointer disabled:opacity-45',
               isListeningOrRecording
                 ? 'bg-rose-600 text-white hover:bg-rose-500'
-                : 'bg-emerald-500 text-zinc-950 hover:bg-emerald-400',
+                : 'bg-[#f3f4f6] text-[#0f1012] hover:bg-white',
             )}
           >
             {isListeningOrRecording ? (
               <>
-                <Square size={15} fill="currentColor" />
+                <Square size={14} fill="currentColor" />
                 <span>
                   {speechRec.isListening
                     ? 'Enviar fala'
@@ -816,7 +804,7 @@ export function InterviewRoomPage() {
               </>
             ) : (
               <>
-                <Mic size={17} />
+                <Mic size={16} />
                 <span>Falar resposta</span>
               </>
             )}
@@ -834,9 +822,9 @@ export function InterviewRoomPage() {
                 }
               }}
               aria-label="Cancelar fala"
-              className="grid h-12 w-12 place-items-center rounded-full border border-zinc-700 bg-zinc-800 text-zinc-200 hover:bg-zinc-700 cursor-pointer"
+              className="grid h-11 w-11 place-items-center rounded-full border border-[#2d313a] bg-[#1c1f24] text-[#e5e7eb] hover:bg-[#252932] cursor-pointer"
             >
-              <X size={18} />
+              <X size={17} />
             </button>
           )}
 
@@ -845,13 +833,13 @@ export function InterviewRoomPage() {
             onClick={media.toggleMic}
             aria-label={media.micEnabled ? 'Silenciar microfone' : 'Ativar microfone'}
             className={cn(
-              'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
+              'grid h-11 w-11 place-items-center rounded-full border transition cursor-pointer',
               media.micEnabled
-                ? 'border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
+                ? 'border-[#2d313a] bg-[#1c1f24] text-[#f3f4f6] hover:bg-[#252932]'
                 : 'border-rose-500 bg-rose-600 text-white hover:bg-rose-500',
             )}
           >
-            {media.micEnabled ? <Mic size={19} /> : <MicOff size={19} />}
+            {media.micEnabled ? <Mic size={18} /> : <MicOff size={18} />}
           </button>
 
           <button
@@ -859,28 +847,30 @@ export function InterviewRoomPage() {
             onClick={media.toggleCamera}
             aria-label={media.cameraEnabled ? 'Desligar câmera' : 'Ligar câmera'}
             className={cn(
-              'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
+              'grid h-11 w-11 place-items-center rounded-full border transition cursor-pointer',
               media.cameraEnabled
-                ? 'border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
+                ? 'border-[#2d313a] bg-[#1c1f24] text-[#f3f4f6] hover:bg-[#252932]'
                 : 'border-rose-500 bg-rose-600 text-white hover:bg-rose-500',
             )}
           >
-            {media.cameraEnabled ? <Camera size={19} /> : <CameraOff size={19} />}
+            {media.cameraEnabled ? <Camera size={18} /> : <CameraOff size={18} />}
           </button>
 
-          <div className="flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 pr-2.5">
+          <div className="flex items-center gap-2 rounded-full border border-[#262930] bg-[#16181c] pr-2.5">
             <button
               type="button"
               onClick={tts.toggleEnabled}
-              aria-label={tts.enabled ? 'Desativar voz do entrevistador' : 'Ativar voz do entrevistador'}
+              aria-label={
+                tts.enabled ? 'Desativar voz do entrevistador' : 'Ativar voz do entrevistador'
+              }
               className={cn(
-                'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
+                'grid h-11 w-11 place-items-center rounded-full border transition cursor-pointer',
                 tts.enabled
-                  ? 'border-zinc-700 bg-zinc-800 text-zinc-100 hover:bg-zinc-700'
-                  : 'border-zinc-800 bg-zinc-900 text-zinc-500',
+                  ? 'border-[#2d313a] bg-[#1c1f24] text-[#f3f4f6] hover:bg-[#252932]'
+                  : 'border-[#262930] bg-[#16181c] text-[#6b7280]',
               )}
             >
-              {tts.enabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
+              {tts.enabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
             </button>
             <input
               type="range"
@@ -890,7 +880,7 @@ export function InterviewRoomPage() {
               onChange={(e) => tts.setVolume(Number(e.target.value) / 100)}
               aria-label="Volume da voz do entrevistador"
               title={`Volume: ${Math.round(tts.volume * 100)}%`}
-              className="hidden sm:block w-20 accent-emerald-500 cursor-pointer"
+              className="hidden sm:block w-20 accent-[#f3f4f6] cursor-pointer"
             />
           </div>
 
@@ -899,13 +889,13 @@ export function InterviewRoomPage() {
             onClick={() => setCaptionsOn((prev) => !prev)}
             aria-label={captionsOn ? 'Ocultar legendas' : 'Mostrar legendas'}
             className={cn(
-              'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
+              'grid h-11 w-11 place-items-center rounded-full border transition cursor-pointer',
               captionsOn
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700',
+                ? 'border-[#f3f4f6]/40 bg-[#23272e] text-[#f3f4f6]'
+                : 'border-[#2d313a] bg-[#1c1f24] text-[#9ca3af] hover:bg-[#252932]',
             )}
           >
-            <Captions size={19} />
+            <Captions size={18} />
           </button>
 
           <button
@@ -914,13 +904,13 @@ export function InterviewRoomPage() {
             onClick={() => void handleRequestHint()}
             aria-label="Pedir dica rápida"
             className={cn(
-              'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer disabled:opacity-45',
+              'grid h-11 w-11 place-items-center rounded-full border transition cursor-pointer disabled:opacity-45',
               hintOpen
                 ? 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700',
+                : 'border-[#2d313a] bg-[#1c1f24] text-[#9ca3af] hover:bg-[#252932]',
             )}
           >
-            <Lightbulb size={19} />
+            <Lightbulb size={18} />
           </button>
 
           <button
@@ -928,22 +918,22 @@ export function InterviewRoomPage() {
             onClick={() => setSidePanelOpen((prev) => !prev)}
             aria-label="Alternar painel de transcrição"
             className={cn(
-              'grid h-12 w-12 place-items-center rounded-full border transition cursor-pointer',
+              'grid h-11 w-11 place-items-center rounded-full border transition cursor-pointer',
               sidePanelOpen
-                ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                : 'border-zinc-700 bg-zinc-800 text-zinc-300 hover:bg-zinc-700',
+                ? 'border-[#f3f4f6]/40 bg-[#23272e] text-[#f3f4f6]'
+                : 'border-[#2d313a] bg-[#1c1f24] text-[#9ca3af] hover:bg-[#252932]',
             )}
           >
-            <MessageSquareText size={19} />
+            <MessageSquareText size={18} />
           </button>
 
           <button
             type="button"
             onClick={() => setConfirmExitOpen(true)}
             aria-label="Encerrar chamada"
-            className="inline-flex h-12 items-center gap-2 rounded-full bg-rose-600 px-5 text-sm font-bold text-white transition hover:bg-rose-500 cursor-pointer"
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-rose-600 px-5 text-sm font-semibold text-white transition hover:bg-rose-500 cursor-pointer"
           >
-            <PhoneOff size={18} />
+            <PhoneOff size={17} />
             <span className="hidden sm:inline">Encerrar</span>
           </button>
         </div>
@@ -959,28 +949,28 @@ export function InterviewRoomPage() {
         >
           <div
             ref={exitDialogRef}
-            className="w-full max-w-md rounded-3xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-xl border border-[#262930] bg-[#16181c] p-6 shadow-2xl space-y-4"
           >
-            <h2 id="exit-dialog-title" className="text-lg font-bold text-zinc-100">
+            <h2 id="exit-dialog-title" className="text-lg font-semibold text-[#f3f4f6]">
               Encerrar simulação?
             </h2>
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-[#9ca3af]">
               {hasAnsweredTurns
-                ? 'Você já respondeu perguntas nesta sessão. Pode gerar agora a Análise Pós-Jogo estilo Chess.com ou apenas sair para o histórico.'
+                ? 'Você já respondeu perguntas nesta sessão. Pode gerar o relatório agora ou sair para o histórico.'
                 : 'Você ainda não respondeu nenhuma pergunta. Deseja encerrar a chamada e voltar para o histórico?'}
             </p>
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setConfirmExitOpen(false)}
-                className="rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-700 cursor-pointer"
+                className="rounded-lg border border-[#2b2f38] bg-[#1c1f24] px-4 py-2 text-xs font-medium text-[#e5e7eb] hover:bg-[#252932] cursor-pointer"
               >
                 Continuar na sala
               </button>
               <button
                 type="button"
                 onClick={() => void handleConfirmExit()}
-                className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 cursor-pointer"
+                className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2 text-xs font-medium text-rose-200 hover:bg-rose-500/20 cursor-pointer"
               >
                 Apenas sair
               </button>
@@ -988,10 +978,10 @@ export function InterviewRoomPage() {
                 <button
                   type="button"
                   onClick={() => void handleFinishAndEvaluate()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-bold text-zinc-950 hover:bg-emerald-400 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] hover:bg-white cursor-pointer"
                 >
                   <Crown size={14} />
-                  Ver Relatório Chess.com
+                  Ver relatório
                 </button>
               )}
             </div>
