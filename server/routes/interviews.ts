@@ -477,7 +477,7 @@ interviewsRoutes.post('/:id/respond', async (c) => {
   try {
     const aiResult = await groqChatJson<Record<string, unknown>>(messages, {
       temperature: 0.6,
-      maxTokens: 500,
+      maxTokens: 900,
     });
     const reply = normalizeInterviewerReply(aiResult.data, fallbackStage);
     const shouldEnd = reply.encerrar_entrevista || nextOrdem > DEFAULT_TARGET_TURNS + 2;
@@ -599,7 +599,7 @@ interviewsRoutes.post('/:id/hint', async (c) => {
   try {
     const aiResult = await groqChatJson<Record<string, unknown>>(
       [{ role: 'system', content: hintPrompt }],
-      { temperature: 0.3, maxTokens: 320 },
+      { temperature: 0.3, maxTokens: 600 },
     );
     const hint = normalizeQuickHintReply(aiResult.data);
 
