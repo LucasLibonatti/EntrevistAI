@@ -16,7 +16,7 @@ export const EDGE_VOICE_BY_PERSONA: Record<PersonaId, EdgeVoiceConfig> = {
   calmo: { voice: 'pt-BR-FranciscaNeural', rate: '-4%', pitch: '+0Hz' },
   curioso: { voice: 'pt-BR-AntonioNeural', rate: '+4%', pitch: '+2Hz' },
   desafiador: { voice: 'pt-BR-FabioNeural', rate: '+0%', pitch: '-3Hz' },
-  provocador: { voice: 'pt-BR-HumbertoNeural', rate: '-2%', pitch: '-4Hz' },
+  provocador: { voice: 'pt-BR-ThalitaMultilingualNeural', rate: '-2%', pitch: '-4Hz' },
 };
 
 export interface SynthesizeSpeechResult {

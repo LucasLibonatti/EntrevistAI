@@ -95,7 +95,7 @@ export async function signInWithSocial(provider: 'google' | 'github'): Promise<v
     method: 'POST',
     body: JSON.stringify({
       provider,
-      callbackURL: `${window.location.origin}/lobby`,
+      callbackURL: `${window.location.origin}/preparacao`,
     }),
   });
   if (data.url) {
@@ -191,8 +191,10 @@ export async function synthesizeSpeechAudio(
   text: string,
   personaId: string,
   interviewId?: string,
+  signal?: AbortSignal,
 ): Promise<{ blob: Blob; provider: string }> {
   const res = await fetch('/api/ai/tts', {
+    signal,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',

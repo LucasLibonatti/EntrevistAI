@@ -86,7 +86,7 @@ export function HistoryPage() {
             <p className="text-sm text-[#9ca3af]">Suas simulações recentes.</p>
           </div>
           <Link
-            to="/lobby"
+            to="/preparacao"
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] transition hover:bg-white"
           >
             <Plus size={15} />
@@ -108,14 +108,14 @@ export function HistoryPage() {
           <div className="rounded-xl border border-[#262930] bg-[#16181c] p-10 text-center space-y-3">
             <p className="text-base font-semibold text-[#f3f4f6]">Nenhuma simulação ainda.</p>
             <p className="text-sm text-[#9ca3af]">
-              Abra o lobby, escolha um entrevistador e faça sua primeira prática.
+              Escolha um entrevistador e faça sua primeira prática.
             </p>
             <div className="pt-2">
               <Link
-                to="/lobby"
+                to="/preparacao"
                 className="inline-flex items-center gap-2 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] transition hover:bg-white"
               >
-                Ir para o lobby
+                Preparar entrevista
               </Link>
             </div>
           </div>

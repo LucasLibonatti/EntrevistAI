@@ -27,31 +27,26 @@ import type {
 
 const MOVE_META: Record<
   MoveClassification,
-  { symbol: string; label: string; badge: string }
+  { label: string; badge: string }
 > = {
   brilhante: {
-    symbol: '!!',
-    label: 'Brilhante',
+    label: 'Excepcional',
     badge: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300',
   },
   excelente: {
-    symbol: '!',
     label: 'Excelente',
     badge: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300',
   },
   bom: {
-    symbol: '✓',
     label: 'Bom',
     badge: 'border-lime-500/40 bg-lime-500/15 text-lime-300',
   },
   imprecisao: {
-    symbol: '?!',
-    label: 'Imprecisão',
+    label: 'Parcial',
     badge: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
   },
   capivarada: {
-    symbol: '??',
-    label: 'Capivarada',
+    label: 'Requer revisão',
     badge: 'border-rose-500/40 bg-rose-500/15 text-rose-300',
   },
 };
@@ -242,7 +237,7 @@ export function ReportPage() {
               Imprimir / PDF
             </button>
             <Link
-              to="/lobby"
+              to="/preparacao"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] hover:bg-white"
             >
               <Plus size={14} />
@@ -334,14 +329,7 @@ export function ReportPage() {
                   <p className="text-xs text-[#9ca3af]">{meta.label}</p>
                   <p className="font-mono text-2xl font-bold text-[#f3f4f6]">{count}</p>
                 </div>
-                <span
-                  className={cn(
-                    'grid h-9 w-9 place-items-center rounded-lg border font-mono text-xs font-bold',
-                    meta.badge,
-                  )}
-                >
-                  {meta.symbol}
-                </span>
+
               </div>
             );
           })}
@@ -384,7 +372,7 @@ export function ReportPage() {
         <section className="space-y-4">
           <h2 className="text-lg font-semibold tracking-tight flex items-center gap-2 text-[#f3f4f6]">
             <Target size={18} className="text-[#9ca3af]" />
-            Lances e sugestões de resposta
+            Avaliação por pergunta
           </h2>
 
           {evaluatedTurns.length === 0 ? (
@@ -414,7 +402,6 @@ export function ReportPage() {
                             meta.badge,
                           )}
                         >
-                          <span className="font-mono">{meta.symbol}</span>
                           <span>{meta.label}</span>
                         </span>
                         {turn.nota_lance !== null && (

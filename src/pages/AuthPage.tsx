@@ -19,7 +19,7 @@ export function AuthPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (user) {
-    return <Navigate to="/lobby" replace />;
+    return <Navigate to="/preparacao" replace />;
   }
 
   const dbOnline = Boolean(health?.db);
@@ -43,7 +43,7 @@ export function AuthPage() {
         await signUpWithEmail(name.trim(), email.trim(), password);
       }
       await refreshAuth();
-      navigate('/lobby');
+      navigate('/preparacao');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falha na autenticação.');
     } finally {
@@ -63,7 +63,7 @@ export function AuthPage() {
   const handleDemoEnter = (e: FormEvent) => {
     e.preventDefault();
     enterDemoMode(demoName);
-    navigate('/lobby');
+    navigate('/preparacao');
   };
 
   return (

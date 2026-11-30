@@ -146,7 +146,7 @@ export function LobbyPage() {
       <main className="mx-auto max-w-6xl px-5 py-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Lobby</h1>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Preparar entrevista</h1>
             <p className="text-sm text-[#9ca3af]">
               Escolha o estilo de entrevista, cole a vaga e confira seu áudio.
             </p>
@@ -181,14 +181,16 @@ export function LobbyPage() {
                     <button
                       key={persona.id}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => setSelectedPersona(persona.id)}
                       className={cn(
                         'text-left rounded-xl border p-4 transition cursor-pointer space-y-2',
                         selected
-                          ? 'border-[#f3f4f6] bg-[#1c1f24]'
+                          ? 'border-[#a2efd6] bg-[#192b2b]'
                           : 'border-[#262930] bg-[#16181c] hover:border-[#353942]',
                       )}
                     >
+                      <img src={`/entrevistadores/${persona.id}.jpg`} alt="" className="aspect-[2.6/1] w-full rounded-lg object-cover object-[50%_30%]" />
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-[#f3f4f6]">{persona.nome}</span>
                         <div

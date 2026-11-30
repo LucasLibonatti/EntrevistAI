@@ -49,6 +49,7 @@ export function useSpeechSynthesis() {
   const [ttsError, setTtsError] = useState<string | null>(null);
 
   const volumeRef = useRef(volume);
+  const synthesisRequest = useRef<AbortController | null>(null);
   const pauseTimerRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -75,6 +76,7 @@ export function useSpeechSynthesis() {
 
   const stopSpeaking = useCallback(() => {
     requestSeqRef.current += 1;
+    synthesisRequest.current?.abort();
     if (pauseTimerRef.current !== null) {
       window.clearTimeout(pauseTimerRef.current);
       pauseTimerRef.current = null;
@@ -93,6 +95,7 @@ export function useSpeechSynthesis() {
     (text: string, personaId: PersonaId) => {
       if (!browserSupported || !text.trim()) return;
 
+      const seq = requestSeqRef.current;
       const pickBrazilianVoice = (voices: SpeechSynthesisVoice[]) =>
         voices.find(
           (v) =>
@@ -103,8 +106,8 @@ export function useSpeechSynthesis() {
         voices.find((v) => v.lang.toLowerCase().startsWith('pt'));
 
       const runUtterance = (voices: SpeechSynthesisVoice[]) => {
-        if (!mountedRef.current) return;
-        const ptVoice = pickBrazilianVoice(voices);
+        if (!mountedRef.current || seq !== requestSeqRef.current) return;
+        const ptVoice = pickBrazilianVoice(voices.filter((voice) => voice.localService)) ?? pickBrazilianVoice(voices);
         if (!ptVoice) {
           // Nunca falar português usando voz padrão em inglês do sistema
           setIsWaitingPause(false);
@@ -187,11 +190,19 @@ export function useSpeechSynthesis() {
       setTtsError(null);
 
       if (options?.useServerTts !== false) {
+        const controller = new AbortController();
+        synthesisRequest.current = controller;
+        const localVoiceReady = browserSupported && window.speechSynthesis.getVoices()
+          .some((voice) => voice.localService && voice.lang.toLowerCase() === 'pt-br');
+        const timeout = localVoiceReady
+          ? window.setTimeout(() => controller.abort(), 2200)
+          : undefined;
         try {
           const { blob } = await synthesizeSpeechAudio(
             text,
             personaId,
             options?.interviewId,
+            controller.signal,
           );
           if (!mountedRef.current || requestSeqRef.current !== seq) return;
 
@@ -242,14 +253,17 @@ export function useSpeechSynthesis() {
             throw playErr;
           }
         } catch (err) {
-          console.warn('[EntrevistAI TTS] Falha no Edge TTS do servidor:', err);
           if (!mountedRef.current || requestSeqRef.current !== seq) return;
+          if (!controller.signal.aborted) console.warn('[EntrevistAI TTS]', err);
+        } finally {
+          window.clearTimeout(timeout);
+          if (synthesisRequest.current === controller) synthesisRequest.current = null;
         }
       }
 
       speakWithBrowser(text, personaId);
     },
-    [cleanupAudioElement, speakWithBrowser],
+    [browserSupported, cleanupAudioElement, speakWithBrowser],
   );
 
   const speak = useCallback(
@@ -299,6 +313,8 @@ export function useSpeechSynthesis() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      requestSeqRef.current += 1;
+      synthesisRequest.current?.abort();
       if (pauseTimerRef.current !== null) {
         window.clearTimeout(pauseTimerRef.current);
       }

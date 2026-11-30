@@ -295,7 +295,13 @@ interviewsRoutes.post('/:id/respond', async (c) => {
       : null;
   const dicaUsada = Boolean(raw.dica_usada);
 
-  const limitCheck = await checkAiDailyLimit(user.id);
+  const [limitCheck, interview] = await Promise.all([
+    checkAiDailyLimit(user.id),
+    queryOne<InterviewRow>(
+      `select * from public.interviews where id = $1 and user_id = $2`,
+      [id, user.id],
+    ),
+  ]);
   if (!limitCheck.allowed) {
     return c.json(
       {
@@ -305,10 +311,6 @@ interviewsRoutes.post('/:id/respond', async (c) => {
     );
   }
 
-  const interview = await queryOne<InterviewRow>(
-    `select * from public.interviews where id = $1 and user_id = $2`,
-    [id, user.id],
-  );
   if (!interview) {
     return c.json({ error: 'Entrevista não encontrada.' }, 404);
   }
@@ -560,7 +562,7 @@ interviewsRoutes.post('/:id/evaluate', async (c) => {
   );
   if (answeredTurns.length === 0) {
     return c.json(
-      { error: 'Responda pelo menos uma pergunta antes de gerar o relatório pós-jogo.' },
+      { error: 'Responda pelo menos uma pergunta antes de gerar o relatório da entrevista.' },
       400,
     );
   }

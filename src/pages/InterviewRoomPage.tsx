@@ -121,17 +121,14 @@ export function InterviewRoomPage() {
   const [processingStep, setProcessingStep] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const attachVideo = useCallback((element: HTMLVideoElement | null) => {
+    if (element) element.srcObject = media.stream;
+  }, [media.stream]);
   const exitDialogRef = useRef<HTMLDivElement | null>(null);
   const turnStartTimeRef = useRef<number>(0);
   const spokenTurnIdRef = useRef<string | null>(null);
 
   useFocusTrap(confirmExitOpen, exitDialogRef, () => setConfirmExitOpen(false));
-
-  useEffect(() => {
-    const el = videoRef.current;
-    if (el) el.srcObject = media.stream;
-  }, [media.stream]);
 
   useEffect(() => {
     if (authLoading || !user || !id) return;
@@ -188,14 +185,13 @@ export function InterviewRoomPage() {
   useEffect(() => {
     if (!currentTurn || !interviewer || currentTurn.resposta_usuario) return;
     if (spokenTurnIdRef.current === currentTurn.id) return;
-    spokenTurnIdRef.current = currentTurn.id;
-
     const timer = window.setTimeout(() => {
+      spokenTurnIdRef.current = currentTurn.id;
       speakTts(currentTurn.pergunta_ia, interviewer.id, 0, {
         useServerTts: true,
         interviewId: interview?.id,
       });
-    }, 120);
+    }, 0);
     return () => window.clearTimeout(timer);
   }, [currentTurn, interview?.id, interviewer, speakTts]);
 
@@ -241,13 +237,6 @@ export function InterviewRoomPage() {
               ...res.nextTurn,
               dica_interna: res.replyMeta.dica_interna,
             };
-            spokenTurnIdRef.current = nextWithHint.id;
-            speakTts(
-              nextWithHint.pergunta_ia,
-              interviewer.id,
-              res.replyMeta.pausa_antes_seg,
-              { useServerTts: true, interviewId: interview.id },
-            );
             return [...updated, nextWithHint];
           }
           return updated;
@@ -264,7 +253,7 @@ export function InterviewRoomPage() {
         setProcessingStep(null);
       }
     },
-    [demoMode, hintUsedThisTurn, interview, interviewer, speakTts, stopSpeaking],
+    [demoMode, hintUsedThisTurn, interview, interviewer, stopSpeaking],
   );
 
   const handleToggleVoiceRecord = async () => {
@@ -435,10 +424,10 @@ export function InterviewRoomPage() {
           </p>
           <button
             type="button"
-            onClick={() => navigate('/lobby')}
+            onClick={() => navigate('/preparacao')}
             className="rounded-lg bg-[#f3f4f6] px-4 py-2 text-sm font-semibold text-[#0f1012] hover:bg-white cursor-pointer"
           >
-            Voltar para o lobby
+            Voltar à preparação
           </button>
         </div>
       </div>
@@ -448,12 +437,12 @@ export function InterviewRoomPage() {
   const isFinished = interview.status !== 'em_andamento';
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#111214] text-[#f3f4f6]">
+    <div className="call-room flex h-dvh flex-col overflow-hidden bg-[#111214] text-[#f3f4f6]">
       {/* Top Bar */}
       <header className="flex items-center justify-between gap-3 border-b border-[#22252b] bg-[#111214] px-5 py-3">
         <div className="flex items-center gap-3 min-w-0">
           <span className="inline-flex items-center rounded-md border border-[#2b2f38] bg-[#181a1f] px-2.5 py-1 text-xs font-medium text-[#e5e7eb] shrink-0">
-            {interviewer.nome}
+            EntrevistAI
           </span>
           <h1 className="truncate text-sm font-medium text-[#d1d5db]">
             {interview.empresa_vaga}
@@ -508,50 +497,27 @@ export function InterviewRoomPage() {
             </div>
           )}
 
-          <div className="grid flex-1 min-h-0 gap-4 md:grid-cols-2">
+          <div className="call-stage flex-1 min-h-0">
             {/* Tile Entrevistador */}
-            <section className="relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-[#24272f] bg-[#181a1f] p-6">
-              <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full border border-[#2b2f38] bg-[#111214]/85 px-3 py-1 text-xs text-[#d1d5db]">
-                <span
-                  className={cn(
-                    'h-2 w-2 rounded-full',
-                    tts.isSpeaking
-                      ? 'bg-emerald-400 animate-pulse'
-                      : tts.isWaitingPause
-                        ? 'bg-amber-400 animate-pulse'
-                        : 'bg-[#6b7280]',
-                  )}
-                />
-                <span>
-                  {tts.isWaitingPause
-                    ? 'Pausa estratégica...'
-                    : EXPRESSION_LABELS[currentTurn?.expressao_ia ?? 'neutro']}
-                </span>
+            <section className={cn('recruiter-tile', tts.isSpeaking && 'is-speaking')}>
+              <InterviewerAvatar personaId={interviewer.id} className="recruiter-photo" />
+              <div className="call-state">
+                {tts.isSpeaking ? (
+                  <span className="voice-meter" aria-hidden="true"><i /><i /><i /></span>
+                ) : <span className="state-dot" />}
+                {tts.isSpeaking ? 'Falando' : EXPRESSION_LABELS[currentTurn?.expressao_ia ?? 'neutro']}
               </div>
-
-              <InterviewerAvatar
-                personaId={interviewer.id}
-                expression={currentTurn?.expressao_ia ?? 'neutro'}
-                isSpeaking={tts.isSpeaking}
-                isWaitingPause={tts.isWaitingPause}
-                speechPulse={tts.speechPulse}
-              />
-
-              <div className="mt-3 text-center space-y-0.5">
-                <p className="text-base font-semibold text-[#f3f4f6]">{interviewer.nome}</p>
-                <p className="text-xs text-[#9ca3af]">{interviewer.titulo}</p>
-              </div>
-
-              <div className="absolute bottom-4 left-4 rounded-md bg-black/55 px-2.5 py-1 text-xs font-medium text-[#e5e7eb] backdrop-blur">
-                {interviewer.nome}
+              <div className="participant-name">
+                <strong>{interviewer.nome}</strong>
+                <span>{interviewer.titulo} · IA</span>
               </div>
             </section>
 
             {/* Tile Candidato */}
-            <section className="relative flex items-center justify-center overflow-hidden rounded-xl border border-[#24272f] bg-[#181a1f]">
+            <section className="self-view relative flex items-center justify-center overflow-hidden rounded-xl border border-[#24272f] bg-[#181a1f]">
               {media.stream && media.cameraEnabled ? (
                 <video
-                  ref={videoRef}
+                  ref={attachVideo}
                   autoPlay
                   muted
                   playsInline
@@ -682,7 +648,7 @@ export function InterviewRoomPage() {
                     {activeHint?.alerta_pegadinha && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/20 px-2 py-0.5 text-[10px] text-rose-200">
                         <AlertTriangle size={11} />
-                        Pegadinha
+                        Pergunta de pressão
                       </span>
                     )}
                   </div>

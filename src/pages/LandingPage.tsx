@@ -8,7 +8,7 @@ const STEPS = [
   {
     num: '01',
     title: 'Configure vaga e currículo',
-    body: 'Cole os requisitos da vaga, seu currículo e teste microfone e câmera no lobby.',
+    body: 'Cole os requisitos da vaga, seu currículo e teste microfone e câmera antes de entrar.',
   },
   {
     num: '02',
@@ -18,7 +18,7 @@ const STEPS = [
   {
     num: '03',
     title: 'Revise cada resposta',
-    body: 'Receba sua precisão geral, classificação de Brilhante a Capivarada e sugestões usando apenas o que está no seu currículo.',
+    body: 'Veja sua avaliação por pergunta e sugestões baseadas no seu currículo.',
   },
 ];
 
@@ -28,7 +28,7 @@ export function LandingPage() {
 
   const handleQuickDemo = () => {
     enterDemoMode('Candidato');
-    navigate('/lobby');
+    navigate('/preparacao');
   };
 
   return (
@@ -43,22 +43,20 @@ export function LandingPage() {
               Baseado em 20 entrevistas reais em português
             </p>
 
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl leading-[1.08] text-[#f3f4f6]">
-              Treine entrevistas reais antes da hora H.
+            <h1 className="hero-title text-5xl tracking-tight sm:text-5xl leading-[1.08] text-[#f3f4f6]">
+              Prepare sua próxima entrevista.
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[#9ca3af] sm:text-lg">
-              Simule a conversa em uma sala parecida com o Google Meet, com quatro perfis de
-              entrevistador que leem seu currículo junto com a vaga. No final, veja a nota de cada
-              resposta.
+              Pratique com perguntas sobre a vaga e o seu currículo. Ao terminar, veja onde suas respostas foram claras e quais merecem mais detalhes.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
-                to={user ? '/lobby' : '/login'}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#f3f4f6] px-5 py-3 text-sm font-semibold text-[#0f1012] transition hover:bg-white"
+                to={user ? '/preparacao' : '/login'}
+                className="inline-flex items-center gap-2 rounded-lg bg-[#a2efd6] px-5 py-3 text-sm font-semibold text-[#0f1012] transition hover:bg-white"
               >
-                <span>{user ? 'Abrir lobby' : 'Começar treino'}</span>
+                <span>{user ? 'Preparar entrevista' : 'Começar entrevista'}</span>
                 <ArrowRight size={16} />
               </Link>
 
@@ -84,54 +82,17 @@ export function LandingPage() {
                 Voz em português
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="font-mono text-[#d1d5db]">!! → ??</span>
-                Análise lance a lance
+                Avaliação por resposta
               </span>
             </div>
           </div>
 
           <div className="lg:col-span-5">
-            <aside className="rounded-xl border border-[#262930] bg-[#16181c] overflow-hidden">
-              <div className="flex items-center justify-between border-b border-[#22252b] bg-[#131519] px-4 py-2.5">
-                <span className="font-mono text-[11px] text-[#9ca3af]">
-                  Sala · Turno 3 · 06:14
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-[11px] text-[#9ca3af]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  Em chamada
-                </span>
-              </div>
-
-              <div className="p-5 space-y-4">
-                <div className="space-y-1.5">
-                  <p className="font-mono text-[11px] uppercase tracking-wider text-[#9ca3af]">
-                    O Desafiador
-                  </p>
-                  <p className="text-sm leading-relaxed text-[#f3f4f6]">
-                    “Você citou redução de tempo de resposta no projeto. Qual era o gargalo exato e
-                    o que você mudou?”
-                  </p>
-                </div>
-
-                <div className="border-t border-[#22252b] pt-4 space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300">
-                      <span className="font-mono">?!</span>
-                      <span>Imprecisão</span>
-                    </span>
-                    <span className="font-mono text-xs text-[#9ca3af]">64/100</span>
-                  </div>
-
-                  <div className="rounded-lg border border-[#24272f] border-l-2 border-l-cyan-400 bg-[#111214] p-3.5 space-y-1">
-                    <p className="font-mono text-[11px] uppercase tracking-wider text-cyan-300">
-                      Melhor jogada
-                    </p>
-                    <p className="text-xs leading-relaxed text-[#d1d5db]">
-                      Mostre o antes e depois com número: “As consultas sem índice levavam 1,8s;
-                      após criar o índice composto no PostgreSQL, o tempo caiu para 120ms.”
-                    </p>
-                  </div>
-                </div>
+            <aside className="relative overflow-hidden rounded-2xl border border-[#3b5152]">
+              <img src="/entrevistadores/desafiador.jpg" alt="Entrevistador virtual em uma sala de reunião" className="aspect-[3/2] w-full object-cover" />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-5 pb-4 pt-10">
+                <p className="font-semibold">Entrevista técnica</p>
+                <p className="text-sm text-[#cde4dd]">Simulação com inteligência artificial</p>
               </div>
             </aside>
           </div>
@@ -144,8 +105,7 @@ export function LandingPage() {
               Escolha quem vai te entrevistar
             </h2>
             <p className="text-sm text-[#9ca3af]">
-              Cada perfil muda o ritmo, a cobrança por detalhes e o tempo de silêncio após sua
-              resposta.
+              Cada perfil conduz a entrevista com um foco e um nível de exigência próprios.
             </p>
           </div>
 
@@ -155,6 +115,7 @@ export function LandingPage() {
                 key={persona.id}
                 className="rounded-xl border border-[#262930] bg-[#16181c] p-5 flex flex-col justify-between gap-4 transition hover:border-[#343842]"
               >
+                <img src={`/entrevistadores/${persona.id}.jpg`} alt="" loading="lazy" className="aspect-[3/2] w-full rounded-lg object-cover" />
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div

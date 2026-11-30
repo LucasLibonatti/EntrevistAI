@@ -27,3 +27,35 @@
     display: none !important;
   }
 }
+
+:root { --mint: #a2efd6; }
+.brand-mark { background: var(--mint); color: #11382e; border-color: transparent; }
+.brand-title { letter-spacing: -.045em; }
+.brand-title em { color: var(--mint); font-style: normal; }
+.hero-title { font-family: Georgia, serif; font-weight: 400; letter-spacing: -.045em; }
+.call-room { background: #101d21; }
+.call-room > header, .call-room > footer { background: #102127; border-color: #304147; }
+.call-stage { position: relative; isolation: isolate; }
+.recruiter-tile { position: absolute; inset: 0; overflow: hidden; border-radius: 18px; background: #142228; border: 2px solid #374c50; }
+.recruiter-tile.is-speaking { border-color: var(--mint); }
+.recruiter-photo { height: 100%; width: 100%; object-fit: cover; object-position: 50% 36%; }
+.recruiter-tile::after { content: ''; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, #071313ad); pointer-events: none; }
+.call-state, .participant-name { position: absolute; z-index: 1; color: #fff; }
+.call-state { top: 14px; left: 14px; display: flex; align-items: center; gap: 8px; background: #102127de; padding: 5px 12px; border-radius: 20px; font-size: .75rem; }
+.state-dot { width: 7px; height: 7px; border-radius: 50%; background: #abc4bc; }
+.voice-meter { display: inline-flex; height: 14px; gap: 2px; align-items: center; }
+.voice-meter i { width: 3px; height: 9px; border-radius: 3px; background: var(--mint); }
+@media (prefers-reduced-motion: no-preference) {
+  .voice-meter i { animation: voice-level .46s ease-in-out infinite alternate; }
+  .voice-meter i:nth-child(2) { animation-delay: -.3s; }
+  .voice-meter i:nth-child(3) { animation-delay: -.15s; }
+}
+@keyframes voice-level { from { transform: scaleY(.45); } to { transform: scaleY(1.5); } }
+.participant-name { bottom: 16px; left: 18px; display: grid; text-shadow: 0 1px 5px #111; max-width: 58%; }
+.participant-name span { font-size: .75rem; }
+.call-stage .self-view { position: absolute; bottom: 14px; right: 14px; width: clamp(98px, 24%, 220px); height: 26%; max-height: 150px; border: 1px solid #91aaa6; background: #253a40; box-shadow: 0 6px 22px #0004; }
+@media (max-width: 640px) {
+  .call-room > footer { padding: 8px; }
+  .call-room > footer > div { gap: 5px; }
+  .self-view > div:first-child > div { height: 32px; width: 32px; }
+}

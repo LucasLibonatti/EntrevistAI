@@ -104,8 +104,10 @@ publicTtsRoute.post('/', async (c) => {
       : null;
 
   try {
-    const result = await synthesizeSpeech(text, personaId);
-    const user = await getOptionalUser(c);
+    const [result, user] = await Promise.all([
+      synthesizeSpeech(text, personaId),
+      getOptionalUser(c),
+    ]);
     if (user) {
       await logAiUsage({
         userId: user.id,

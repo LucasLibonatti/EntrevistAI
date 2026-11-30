@@ -17,7 +17,7 @@ export function Navbar() {
     <header className="sticky top-0 z-30 border-b border-[#22252b] bg-[#0f1012]/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5">
         <Link to="/" className="flex items-center gap-2.5 group">
-          <div className="grid h-8 w-8 place-items-center rounded-lg border border-[#2b2f38] bg-[#181a1f] text-[#f3f4f6] transition group-hover:border-[#3a404c]">
+          <div className="brand-mark grid h-8 w-8 place-items-center rounded-lg border border-[#2b2f38] bg-[#181a1f] text-[#f3f4f6] transition group-hover:border-[#3a404c]">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
@@ -33,8 +33,8 @@ export function Navbar() {
             </svg>
           </div>
           <div className="flex items-center gap-2">
-            <span className="font-semibold tracking-tight text-base text-[#f3f4f6]">
-              EntrevistAI
+            <span className="brand-title font-semibold tracking-tight text-base text-[#f3f4f6]">
+              Entrevist<em>AI</em>
             </span>
             {demoMode && (
               <span className="hidden sm:inline-flex items-center rounded-md border border-[#2b2f38] bg-[#16181c] px-2 py-0.5 text-[11px] font-medium text-[#9ca3af]">
@@ -48,15 +48,15 @@ export function Navbar() {
           {user && (
             <>
               <Link
-                to="/lobby"
+                to="/preparacao"
                 className={cn(
                   'inline-flex items-center rounded-lg px-3 py-1.5 text-sm font-medium transition',
-                  location.pathname === '/lobby'
+                  location.pathname === '/preparacao'
                     ? 'bg-[#1c1f24] text-[#f3f4f6]'
                     : 'text-[#9ca3af] hover:bg-[#16181c] hover:text-[#f3f4f6]',
                 )}
               >
-                Lobby
+                Preparação
               </Link>
               <Link
                 to="/historico"

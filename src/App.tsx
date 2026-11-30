@@ -27,7 +27,8 @@ export function App() {
             <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<AuthPage />} />
-              <Route path="/lobby" element={<LobbyPage />} />
+              <Route path="/preparacao" element={<LobbyPage />} />
+              <Route path="/lobby" element={<Navigate to="/preparacao" replace />} />
               <Route path="/entrevista/:id" element={<InterviewRoomPage />} />
               <Route path="/relatorio/:id" element={<ReportPage />} />
               <Route path="/historico" element={<HistoryPage />} />
