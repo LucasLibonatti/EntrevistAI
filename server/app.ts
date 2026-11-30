@@ -1,11 +1,13 @@
 import { Hono } from 'hono';
 import { getAuth, getOptionalUser, requireAuth, type AppEnv } from './auth.js';
 import { query } from './db.js';
+import { apiError, TERMS_VERSION } from './lib/aiGuard.js';
 import { getVoiceCapabilities } from './lib/voice.js';
 import { PERSONAS_CATALOG, type PersonaPublicInfo } from './prompts/catalog.js';
 import { profileRoutes } from './routes/profile.js';
 import { interviewsRoutes } from './routes/interviews.js';
 import { aiRoutes, publicTtsRoute } from './routes/ai.js';
+import { supportRoutes } from './routes/support.js';
 
 export const app = new Hono().basePath('/api');
 
@@ -15,6 +17,8 @@ app.get('/health', (c) => {
     service: 'entrevistai',
     db: Boolean(process.env.DATABASE_URL),
     groq: Boolean(process.env.GROQ_API_KEY),
+    emailVerification: Boolean(process.env.RESEND_API_KEY?.trim()),
+    termsVersion: TERMS_VERSION,
     voice: getVoiceCapabilities(),
     authProviders: {
       google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
@@ -57,18 +61,21 @@ app.get('/session', async (c) => {
 // TTS gratuito com Edge Neural disponível também no Modo Local
 app.route('/ai/tts', publicTtsRoute);
 
+// Suporte ao cliente (público ou autenticado)
+app.route('/support', supportRoutes);
+
 // Better Auth (E-mail/Senha + Google/GitHub OAuth)
 app.on(['POST', 'GET'], '/auth/*', async (c) => {
   if (!process.env.DATABASE_URL) {
     return c.json(
-      { error: 'Banco de dados Neon ainda não configurado (DATABASE_URL ausente).' },
+      apiError('ENT-DB-503', 'Banco de dados ainda não configurado (DATABASE_URL ausente).'),
       503,
     );
   }
   return await getAuth().handler(c.req.raw);
 });
 
-// Rotas autenticadas (expandidas na Fase 4)
+// Rotas autenticadas
 const authed = new Hono<AppEnv>();
 authed.use('*', requireAuth);
 authed.get('/me', (c) => c.json({ user: c.get('user') }));
@@ -80,5 +87,8 @@ app.route('/', authed);
 
 app.onError((err, c) => {
   console.error('[EntrevistAI API] Unhandled error:', err);
-  return c.json({ error: 'Erro interno do servidor. Tente novamente em instantes.' }, 500);
+  return c.json(
+    apiError('ENT-500', 'Erro interno do servidor. Tente novamente em instantes.'),
+    500,
+  );
 });

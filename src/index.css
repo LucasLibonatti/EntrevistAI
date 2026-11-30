@@ -6,6 +6,10 @@
     font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
   }
 
+  html.light {
+    color-scheme: light;
+  }
+
   h1, h2, h3, h4 {
     font-family: 'DM Sans', system-ui, sans-serif;
     letter-spacing: -0.02em;
@@ -14,6 +18,90 @@
   code, pre, .font-mono {
     font-family: 'IBM Plex Mono', ui-monospace, monospace;
   }
+}
+
+/* Light Mode semantic overrides keeping dark classes clean */
+html.light body {
+  background-color: #f6f7f9 !important;
+  color: #111827 !important;
+}
+
+html.light .bg-\[\#0f1012\],
+html.light .bg-\[\#111214\],
+html.light .bg-\[\#0f1012\]\/90 {
+  background-color: #f6f7f9 !important;
+}
+
+html.light .bg-\[\#16181c\],
+html.light .bg-\[\#16181c\]\/95,
+html.light .bg-\[\#131519\] {
+  background-color: #ffffff !important;
+}
+
+html.light .bg-\[\#1c1f24\],
+html.light .bg-\[\#181a1f\],
+html.light .bg-\[\#23272e\],
+html.light .bg-\[\#111214\]\/60 {
+  background-color: #eef0f4 !important;
+}
+
+html.light .bg-\[\#192b2b\] {
+  background-color: #e6f7f1 !important;
+  border-color: #0d6e58 !important;
+}
+
+html.light .border-\[\#22252b\],
+html.light .border-\[\#24272f\],
+html.light .border-\[\#262930\],
+html.light .border-\[\#2b2f38\],
+html.light .border-\[\#2d313a\] {
+  border-color: #dfe3eb !important;
+}
+
+html.light .text-\[\#f3f4f6\],
+html.light .text-\[\#e5e7eb\],
+html.light .text-\[\#d1d5db\] {
+  color: #111827 !important;
+}
+
+html.light .text-\[\#9ca3af\],
+html.light .text-\[\#6b7280\] {
+  color: #4b5563 !important;
+}
+
+html.light .bg-\[\#f3f4f6\] {
+  background-color: #111827 !important;
+  color: #ffffff !important;
+}
+
+html.light .bg-\[\#f3f4f6\]:hover {
+  background-color: #1f2937 !important;
+}
+
+html.light .bg-\[\#a2efd6\] {
+  background-color: #0f766e !important;
+  color: #ffffff !important;
+}
+
+html.light .bg-\[\#a2efd6\]:hover {
+  background-color: #0d9488 !important;
+}
+
+html.light .text-rose-200 {
+  color: #991b1b !important;
+}
+
+html.light .text-emerald-300,
+html.light .text-emerald-200 {
+  color: #065f46 !important;
+}
+
+html.light .text-amber-300 {
+  color: #92400e !important;
+}
+
+html.light .text-cyan-300 {
+  color: #0e7490 !important;
 }
 
 @media print {
@@ -29,12 +117,17 @@
 }
 
 :root { --mint: #a2efd6; }
+html.light { --mint: #0f766e; }
 .brand-mark { background: var(--mint); color: #11382e; border-color: transparent; }
+html.light .brand-mark { color: #ffffff; }
 .brand-title { letter-spacing: -.045em; }
 .brand-title em { color: var(--mint); font-style: normal; }
 .hero-title { font-family: Georgia, serif; font-weight: 400; letter-spacing: -.045em; }
 .call-room { background: #101d21; }
 .call-room > header, .call-room > footer { background: #102127; border-color: #304147; }
+html.light .call-room { background: #eef1f5 !important; }
+html.light .call-room > header,
+html.light .call-room > footer { background: #ffffff !important; border-color: #dfe3eb !important; }
 .call-stage { position: relative; isolation: isolate; }
 .recruiter-tile { position: absolute; inset: 0; overflow: hidden; border-radius: 18px; background: #142228; border: 2px solid #374c50; }
 .recruiter-tile.is-speaking { border-color: var(--mint); }

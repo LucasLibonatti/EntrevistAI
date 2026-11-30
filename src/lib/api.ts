@@ -14,11 +14,39 @@ import type {
 
 export class ApiError extends Error {
   status: number;
+  code: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code || `ENT-API-${status}`;
   }
+}
+
+function mapFriendlyApiMessage(rawMessage: string, status: number): string {
+  const lower = rawMessage.toLowerCase();
+  if (lower.includes('invalid email or password') || lower.includes('invalid credentials')) {
+    return 'E-mail ou senha incorretos. Confira seus dados ou crie uma conta na aba "Criar conta".';
+  }
+  if (lower.includes('user already exists') || lower.includes('already exists')) {
+    return 'Este e-mail já está cadastrado. Use a aba "Entrar" para acessar sua conta.';
+  }
+  if (lower.includes('password is too short') || lower.includes('too short')) {
+    return 'A senha deve ter pelo menos 6 caracteres.';
+  }
+  if (lower.includes('invalid email')) {
+    return 'Informe um endereço de e-mail válido.';
+  }
+  if (lower.includes('email not verified')) {
+    return 'Seu e-mail ainda não foi verificado. Confira sua caixa de entrada.';
+  }
+  if (lower.includes('invalid origin')) {
+    return 'Origem de acesso não reconhecida pelo servidor. Recarregue a página ou contate o suporte.';
+  }
+  if (!rawMessage.trim()) {
+    return `Erro na requisição (${status})`;
+  }
+  return rawMessage;
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -45,11 +73,17 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   if (!res.ok) {
-    const message =
+    const rawMsg =
       (typeof parsed.error === 'string' && parsed.error) ||
       (typeof parsed.message === 'string' && parsed.message) ||
       `Erro na requisição (${res.status})`;
-    throw new ApiError(message, res.status);
+    const serverCode =
+      typeof parsed.code === 'string' && parsed.code
+        ? parsed.code
+        : path.startsWith('/auth')
+          ? `ENT-AUTH-${res.status}`
+          : `ENT-API-${res.status}`;
+    throw new ApiError(mapFriendlyApiMessage(rawMsg, res.status), res.status, serverCode);
   }
 
   return parsed as T;
@@ -90,6 +124,16 @@ export async function signUpWithEmail(name: string, email: string, password: str
   });
 }
 
+export async function sendVerificationEmail(email: string): Promise<void> {
+  await apiFetch('/auth/send-verification-email', {
+    method: 'POST',
+    body: JSON.stringify({
+      email,
+      callbackURL: `${window.location.origin}/configuracoes`,
+    }),
+  });
+}
+
 export async function signInWithSocial(provider: 'google' | 'github'): Promise<void> {
   const data = await apiFetch<{ url?: string; redirect?: boolean }>('/auth/sign-in/social', {
     method: 'POST',
@@ -116,12 +160,45 @@ export async function updateProfile(payload: {
   nome?: string;
   cargo_alvo?: string | null;
   curriculo_padrao?: string | null;
+  avatar_url?: string | null;
 }): Promise<UserProfile | null> {
   const data = await apiFetch<{ profile: UserProfile | null }>('/profile', {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
   return data.profile;
+}
+
+export async function acceptLegalConsent(version = '2026-11'): Promise<UserProfile | null> {
+  const data = await apiFetch<{ profile: UserProfile | null }>('/profile/consent', {
+    method: 'POST',
+    body: JSON.stringify({ version }),
+  });
+  return data.profile;
+}
+
+export function exportUserData(): Promise<Record<string, unknown>> {
+  return apiFetch('/profile/export');
+}
+
+export function deleteUserAccount(confirm: string): Promise<{ deleted: boolean }> {
+  return apiFetch('/profile/account', {
+    method: 'DELETE',
+    body: JSON.stringify({ confirm }),
+  });
+}
+
+export function submitSupportTicket(payload: {
+  email: string;
+  category: 'bug' | 'duvida' | 'lgpd' | 'abuso' | 'conta';
+  subject: string;
+  message: string;
+  error_code?: string;
+}): Promise<{ ok: boolean; protocol: string; stored: boolean }> {
+  return apiFetch('/support', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export async function fetchInterviews(): Promise<InterviewSummary[]> {
@@ -208,13 +285,15 @@ export async function synthesizeSpeechAudio(
   if (!res.ok) {
     const rawText = await res.text().catch(() => '');
     let msg = rawText;
+    let code = `ENT-TTS-${res.status}`;
     try {
-      const parsed = JSON.parse(rawText) as { error?: string };
+      const parsed = JSON.parse(rawText) as { error?: string; code?: string };
       if (parsed.error) msg = parsed.error;
+      if (parsed.code) code = parsed.code;
     } catch {
       // keep rawText
     }
-    throw new ApiError(msg || `Erro no TTS (${res.status})`, res.status);
+    throw new ApiError(msg || `Erro no TTS (${res.status})`, res.status, code);
   }
 
   const blob = await res.blob();

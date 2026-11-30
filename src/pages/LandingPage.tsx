@@ -2,6 +2,7 @@ import { ArrowRight, Mic, Video } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/authContext';
+import { usePreferences } from '../context/preferencesContext';
 import { cn } from '../lib/cn';
 
 const STEPS = [
@@ -24,6 +25,7 @@ const STEPS = [
 
 export function LandingPage() {
   const { user, health, interviewers, enterDemoMode } = useAuth();
+  const { t } = usePreferences();
   const navigate = useNavigate();
 
   const handleQuickDemo = () => {
@@ -40,15 +42,17 @@ export function LandingPage() {
         <section className="grid gap-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7 space-y-6">
             <p className="font-mono text-xs uppercase tracking-wider text-[#9ca3af]">
-              Baseado em 20 entrevistas reais em português
+              {t('Baseado em 20 entrevistas reais em português')}
             </p>
 
             <h1 className="hero-title text-5xl tracking-tight sm:text-5xl leading-[1.08] text-[#f3f4f6]">
-              Prepare sua próxima entrevista.
+              {t('Prepare sua próxima entrevista.')}
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[#9ca3af] sm:text-lg">
-              Pratique com perguntas sobre a vaga e o seu currículo. Ao terminar, veja onde suas respostas foram claras e quais merecem mais detalhes.
+              {t(
+                'Pratique com perguntas sobre a vaga e o seu currículo. Ao terminar, veja onde suas respostas foram claras e quais merecem mais detalhes.',
+              )}
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -56,7 +60,7 @@ export function LandingPage() {
                 to={user ? '/preparacao' : '/login'}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#a2efd6] px-5 py-3 text-sm font-semibold text-[#0f1012] transition hover:bg-white"
               >
-                <span>{user ? 'Preparar entrevista' : 'Começar entrevista'}</span>
+                <span>{user ? t('Preparar entrevista') : t('Começar entrevista')}</span>
                 <ArrowRight size={16} />
               </Link>
 
@@ -67,7 +71,7 @@ export function LandingPage() {
                   className="inline-flex items-center gap-2 rounded-lg border border-[#2b2f38] bg-[#16181c] px-5 py-3 text-sm font-medium text-[#e5e7eb] transition hover:border-[#343842] hover:bg-[#1c1f24] cursor-pointer"
                 >
                   <Video size={16} className="text-[#9ca3af]" />
-                  Testar sem conta
+                  {t('Testar sem conta')}
                 </button>
               )}
             </div>
@@ -75,14 +79,14 @@ export function LandingPage() {
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-[#22252b] pt-5 text-xs text-[#9ca3af]">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#9ca3af]" />
-                4 perfis de pressão
+                {t('4 perfis de pressão')}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Mic size={13} className="text-[#9ca3af]" />
-                Voz em português
+                {t('Voz em português')}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                Avaliação por resposta
+                {t('Avaliação por resposta')}
               </span>
             </div>
           </div>
@@ -91,8 +95,10 @@ export function LandingPage() {
             <aside className="relative overflow-hidden rounded-2xl border border-[#3b5152]">
               <img src="/entrevistadores/desafiador.jpg" alt="Entrevistador virtual em uma sala de reunião" className="aspect-[3/2] w-full object-cover" />
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 to-transparent px-5 pb-4 pt-10">
-                <p className="font-semibold">Entrevista técnica</p>
-                <p className="text-sm text-[#cde4dd]">Simulação com inteligência artificial</p>
+                <p className="font-semibold text-white">{t('Entrevista técnica')}</p>
+                <p className="text-sm text-[#cde4dd]">
+                  {t('Simulação com inteligência artificial')}
+                </p>
               </div>
             </aside>
           </div>
@@ -102,10 +108,10 @@ export function LandingPage() {
         <section className="border-t border-[#22252b] pt-12 space-y-6">
           <div className="space-y-1.5">
             <h2 className="text-2xl font-bold tracking-tight text-[#f3f4f6]">
-              Escolha quem vai te entrevistar
+              {t('Escolha quem vai te entrevistar')}
             </h2>
             <p className="text-sm text-[#9ca3af]">
-              Cada perfil conduz a entrevista com um foco e um nível de exigência próprios.
+              {t('Cada perfil conduz a entrevista com um foco e um nível de exigência próprios.')}
             </p>
           </div>
 
@@ -163,16 +169,41 @@ export function LandingPage() {
                 className="rounded-xl border border-[#262930] bg-[#16181c] p-5 space-y-2"
               >
                 <span className="block font-mono text-xs text-[#6b7280]">{step.num}</span>
-                <h3 className="text-base font-semibold text-[#f3f4f6]">{step.title}</h3>
-                <p className="text-sm leading-relaxed text-[#9ca3af]">{step.body}</p>
+                <h3 className="text-base font-semibold text-[#f3f4f6]">{t(step.title)}</h3>
+                <p className="text-sm leading-relaxed text-[#9ca3af]">{t(step.body)}</p>
               </div>
             ))}
           </div>
         </section>
 
-        <footer className="border-t border-[#22252b] pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#6b7280]">
-          <span className="font-medium text-[#9ca3af]">EntrevistAI</span>
-          <span>Simulador de entrevistas em português</span>
+        <footer className="border-t border-[#22252b] pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#6b7280]">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-medium text-[#9ca3af]">EntrevistAI</span>
+            <span>·</span>
+            <span>{t('Simulador de entrevistas em português')}</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link to="/termos" className="hover:text-[#f3f4f6]">
+              {t('Termos de Uso')}
+            </Link>
+            <Link to="/privacidade" className="hover:text-[#f3f4f6]">
+              {t('Privacidade (LGPD)')}
+            </Link>
+            <Link to="/diretrizes" className="hover:text-[#f3f4f6]">
+              {t('Diretrizes')}
+            </Link>
+            <Link to="/suporte" className="hover:text-[#f3f4f6]">
+              {t('Suporte')}
+            </Link>
+            <a
+              href="https://github.com/LucasLibonatti/EntrevistAI"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#f3f4f6]"
+            >
+              GitHub
+            </a>
+          </div>
         </footer>
       </main>
     </div>

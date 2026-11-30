@@ -160,7 +160,8 @@ export function setDemoUser(name: string): AuthUser {
     id: 'demo-local-user',
     name: cleanName,
     email: 'demo@entrevistai.local',
-    image: null,
+    image: state.profile?.avatar_url ?? null,
+    emailVerified: true,
   };
   const profile: UserProfile = state.profile ?? {
     id: user.id,
@@ -169,6 +170,9 @@ export function setDemoUser(name: string): AuthUser {
     avatar_url: null,
     curriculo_padrao: null,
     cargo_alvo: null,
+    terms_version: null,
+    terms_accepted_at: null,
+    privacy_accepted_at: null,
   };
   profile.nome = cleanName;
   writeState({ ...state, user, profile });
@@ -194,10 +198,46 @@ export function saveDemoProfile(patch: Partial<UserProfile>): UserProfile | null
     avatar_url: null,
     curriculo_padrao: null,
     cargo_alvo: null,
+    terms_version: null,
+    terms_accepted_at: null,
+    privacy_accepted_at: null,
   };
   const next = { ...current, ...patch };
-  writeState({ ...state, profile: next });
+  const nextUser: AuthUser = {
+    ...state.user,
+    name: next.nome || state.user.name,
+    image: next.avatar_url !== undefined ? next.avatar_url : state.user.image,
+  };
+  writeState({ ...state, user: nextUser, profile: next });
   return next;
+}
+
+export function acceptDemoConsent(version = '2026-11'): UserProfile | null {
+  const now = new Date().toISOString();
+  return saveDemoProfile({
+    terms_version: version,
+    terms_accepted_at: now,
+    privacy_accepted_at: now,
+  });
+}
+
+export function exportDemoData(): Record<string, unknown> {
+  const state = readState();
+  return {
+    exported_at: new Date().toISOString(),
+    mode: 'local_browser',
+    account: state.user,
+    profile: state.profile,
+    interviews: state.interviews.map((i) => ({ ...i.interview, turns: i.turns })),
+  };
+}
+
+export function deleteDemoAccount() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore storage delete error
+  }
 }
 
 export function listDemoInterviews(): InterviewSummary[] {

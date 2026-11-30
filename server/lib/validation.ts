@@ -39,6 +39,19 @@ export interface ValidatedProfileUpdate {
   nome?: string;
   cargo_alvo?: string | null;
   curriculo_padrao?: string | null;
+  avatar_url?: string | null;
+}
+
+const DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i;
+
+function isValidAvatarValue(val: string): boolean {
+  if (val.startsWith('https://')) {
+    return val.length <= 500;
+  }
+  if (val.startsWith('data:image/')) {
+    return val.length <= 150_000 && DATA_IMAGE_RE.test(val);
+  }
+  return false;
 }
 
 export function validateProfileUpdate(
@@ -90,6 +103,23 @@ export function validateProfileUpdate(
       data.curriculo_padrao = trimmed.length > 0 ? trimmed : null;
     } else {
       return { ok: false, error: 'O currículo deve ser enviado em texto.' };
+    }
+  }
+
+  if ('avatar_url' in raw && raw.avatar_url !== undefined) {
+    if (raw.avatar_url === null || raw.avatar_url === '') {
+      data.avatar_url = null;
+    } else if (typeof raw.avatar_url === 'string') {
+      const trimmed = raw.avatar_url.trim();
+      if (!isValidAvatarValue(trimmed)) {
+        return {
+          ok: false,
+          error: 'Foto de perfil inválida. Use uma imagem PNG/JPG/WebP de até 110 KB ou link HTTPS.',
+        };
+      }
+      data.avatar_url = trimmed;
+    } else {
+      return { ok: false, error: 'Formato inválido para foto de perfil.' };
     }
   }
 

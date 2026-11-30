@@ -1,19 +1,26 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { AlertTriangle, Home, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Copy, Home, RotateCcw } from 'lucide-react';
 
 interface State {
   hasError: boolean;
+  errorCode: string;
 }
 
 export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
-  state: State = { hasError: false };
+  state: State = { hasError: false, errorCode: 'ENT-UI-001' };
 
-  static getDerivedStateFromError(): State {
-    return { hasError: true };
+  static getDerivedStateFromError(error: Error): State {
+    const hash = Math.abs(
+      Array.from(error.message || 'ui').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 7),
+    )
+      .toString(36)
+      .slice(0, 4)
+      .toUpperCase();
+    return { hasError: true, errorCode: `ENT-UI-${hash || '001'}` };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[EntrevistAI] Render error:', error, info.componentStack);
+    console.error(`[EntrevistAI ${this.state.errorCode}] Render error:`, error, info.componentStack);
   }
 
   render() {
@@ -29,6 +36,17 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
           <p className="text-sm text-[#9ca3af]">
             Sua sessão continua salva. Recarregue a página ou volte para o início.
           </p>
+          <div className="inline-flex items-center gap-2 rounded-lg border border-[#262930] bg-[#0f1012] px-3 py-1.5 font-mono text-xs text-[#d1d5db]">
+            <span>Código: {this.state.errorCode}</span>
+            <button
+              type="button"
+              onClick={() => void navigator.clipboard?.writeText(this.state.errorCode)}
+              aria-label="Copiar código do erro"
+              className="text-[#9ca3af] hover:text-[#f3f4f6] cursor-pointer"
+            >
+              <Copy size={12} />
+            </button>
+          </div>
           <div className="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
             <button
               type="button"
@@ -42,12 +60,12 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
               type="button"
               onClick={() => {
                 this.setState({ hasError: false });
-                window.location.href = '/';
+                window.location.href = `/suporte?erro=${encodeURIComponent(this.state.errorCode)}`;
               }}
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#2b2f38] bg-[#1c1f24] px-4 py-2.5 text-sm font-medium text-[#e5e7eb] transition hover:bg-[#252932] cursor-pointer"
             >
               <Home size={15} />
-              Ir para o início
+              Abrir suporte
             </button>
           </div>
         </div>

@@ -34,6 +34,7 @@ export interface AuthUser {
   email: string;
   name: string;
   image?: string | null;
+  emailVerified?: boolean;
 }
 
 export interface HealthStatus {
@@ -41,6 +42,8 @@ export interface HealthStatus {
   service: string;
   db: boolean;
   groq: boolean;
+  emailVerification?: boolean;
+  termsVersion?: string;
   voice?: {
     ttsDefault: string;
     ttsProviders: string[];
@@ -73,6 +76,9 @@ export interface UserProfile {
   avatar_url: string | null;
   curriculo_padrao: string | null;
   cargo_alvo: string | null;
+  terms_version?: string | null;
+  terms_accepted_at?: string | null;
+  privacy_accepted_at?: string | null;
 }
 
 export interface InterviewSummary {

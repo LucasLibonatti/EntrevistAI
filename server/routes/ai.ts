@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { getOptionalUser, type AppEnv } from '../auth.js';
+import { apiError, checkBurstRateLimit } from '../lib/aiGuard.js';
 import { logAiUsage } from '../lib/groq.js';
 import { synthesizeSpeech, transcribeAudioMultiProvider } from '../lib/voice.js';
 import { isValidPersonaId, isValidUuid } from '../lib/validation.js';
@@ -10,34 +11,29 @@ export const publicTtsRoute = new Hono();
 
 const TTS_WINDOW_MS = 60_000;
 const TTS_MAX_PER_WINDOW = 30;
-const ttsRateBuckets = new Map<string, { count: number; resetAt: number }>();
-
-function checkTtsIpLimit(ip: string): boolean {
-  const now = Date.now();
-  const entry = ttsRateBuckets.get(ip);
-  if (!entry || now > entry.resetAt) {
-    ttsRateBuckets.set(ip, { count: 1, resetAt: now + TTS_WINDOW_MS });
-    return true;
-  }
-  if (entry.count >= TTS_MAX_PER_WINDOW) {
-    return false;
-  }
-  entry.count += 1;
-  return true;
-}
+const STT_WINDOW_MS = 60_000;
+const STT_MAX_PER_WINDOW = 12;
 
 aiRoutes.post('/stt', async (c) => {
   const user = c.get('user');
+  const burst = checkBurstRateLimit(`stt:${user.id}`, STT_MAX_PER_WINDOW, STT_WINDOW_MS);
+  if (!burst.allowed) {
+    return c.json(
+      apiError('ENT-STT-429', `Muitas transcrições em sequência. Aguarde ${burst.retryAfterSec}s.`),
+      429,
+    );
+  }
+
   let formData: FormData;
   try {
     formData = await c.req.formData();
   } catch {
-    return c.json({ error: 'Envie o áudio usando multipart/form-data.' }, 400);
+    return c.json(apiError('ENT-STT-400', 'Envie o áudio usando multipart/form-data.'), 400);
   }
 
   const audioEntry = formData.get('audio');
   if (!audioEntry || typeof audioEntry === 'string') {
-    return c.json({ error: 'Arquivo de áudio ausente no campo "audio".' }, 400);
+    return c.json(apiError('ENT-STT-400', 'Arquivo de áudio ausente no campo "audio".'), 400);
   }
 
   const interviewIdRaw = formData.get('interview_id');
@@ -66,7 +62,7 @@ aiRoutes.post('/stt', async (c) => {
       : message.includes('Nenhum provedor')
         ? 503
         : 502;
-    return c.json({ error: message }, status);
+    return c.json(apiError(`ENT-STT-${status}`, message), status);
   }
 });
 
@@ -76,21 +72,28 @@ publicTtsRoute.post('/', async (c) => {
     c.req.header('x-real-ip') ||
     'local';
 
-  if (!checkTtsIpLimit(ip)) {
-    return c.json({ error: 'Muitas solicitações de voz. Aguarde um instante.' }, 429);
+  const burst = checkBurstRateLimit(`tts:${ip}`, TTS_MAX_PER_WINDOW, TTS_WINDOW_MS);
+  if (!burst.allowed) {
+    return c.json(
+      apiError('ENT-TTS-429', `Muitas solicitações de voz. Aguarde ${burst.retryAfterSec}s.`),
+      429,
+    );
   }
 
   let body: unknown;
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON inválido para síntese de voz.' }, 400);
+    return c.json(apiError('ENT-TTS-400', 'JSON inválido para síntese de voz.'), 400);
   }
 
   const raw = (body ?? {}) as Record<string, unknown>;
   const text = typeof raw.text === 'string' ? raw.text.trim() : '';
   if (text.length < 1 || text.length > 1500) {
-    return c.json({ error: 'O texto para voz deve ter entre 1 e 1.500 caracteres.' }, 400);
+    return c.json(
+      apiError('ENT-TTS-400', 'O texto para voz deve ter entre 1 e 1.500 caracteres.'),
+      400,
+    );
   }
 
   const personaId: PersonaId =
@@ -128,6 +131,6 @@ publicTtsRoute.post('/', async (c) => {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Erro na síntese de voz.';
-    return c.json({ error: message }, 502);
+    return c.json(apiError('ENT-TTS-502', message), 502);
   }
 });

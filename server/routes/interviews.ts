@@ -2,6 +2,14 @@ import { Hono } from 'hono';
 import type { AppEnv } from '../auth.js';
 import { query, queryOne } from '../db.js';
 import {
+  apiError,
+  buildInjectionDeflectionReply,
+  checkBurstRateLimit,
+  detectAiAbuse,
+  maskSensitivePii,
+  sanitizeUntrustedText,
+} from '../lib/aiGuard.js';
+import {
   checkAiDailyLimit,
   groqChatJson,
   hasGroqKey,
@@ -102,19 +110,45 @@ interviewsRoutes.get('/', async (c) => {
 
 interviewsRoutes.post('/', async (c) => {
   const user = c.get('user');
+  const burst = checkBurstRateLimit(`create:${user.id}`, 10, 60_000);
+  if (!burst.allowed) {
+    return c.json(
+      apiError(
+        'ENT-RATE-429',
+        `Muitas simulações criadas em sequência. Aguarde ${burst.retryAfterSec}s.`,
+      ),
+      429,
+    );
+  }
+
   let body: unknown;
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON inválido ao criar entrevista.' }, 400);
+    return c.json(apiError('ENT-INT-400', 'JSON inválido ao criar entrevista.'), 400);
   }
 
   const parsed = validateCreateInterviewInput(body);
   if (!parsed.ok) {
-    return c.json({ error: parsed.error }, 400);
+    return c.json(apiError('ENT-INT-400', parsed.error), 400);
   }
 
   const input = parsed.data;
+  const abuseCheck = detectAiAbuse(
+    `${input.empresa_vaga}\n${input.descricao_vaga}\n${input.curriculo_usado}`,
+  );
+  if (abuseCheck.blocked) {
+    return c.json(
+      apiError(
+        abuseCheck.code ?? 'ENT-AI-INJECTION',
+        'O texto enviado contém comandos incompatíveis com uma entrevista real. Remova instruções direcionadas à IA.',
+      ),
+      400,
+    );
+  }
+
+  const safeJob = maskSensitivePii(sanitizeUntrustedText(input.descricao_vaga, 15_000));
+  const safeResume = maskSensitivePii(sanitizeUntrustedText(input.curriculo_usado, 30_000));
 
   await queryOne(
     `insert into public.profiles (id, nome, email, avatar_url)
@@ -128,7 +162,7 @@ interviewsRoutes.post('/', async (c) => {
       `update public.profiles
        set curriculo_padrao = $2, updated_at = now()
        where id = $1`,
-      [user.id, input.curriculo_usado],
+      [user.id, safeResume],
     );
   }
 
@@ -142,8 +176,8 @@ interviewsRoutes.post('/', async (c) => {
       input.interviewer_id,
       input.empresa_vaga,
       input.nivel,
-      input.descricao_vaga,
-      input.curriculo_usado,
+      safeJob,
+      safeResume,
     ],
   );
 
@@ -260,14 +294,25 @@ interviewsRoutes.patch('/:id/status', async (c) => {
 
 interviewsRoutes.post('/:id/respond', async (c) => {
   const user = c.get('user');
+  const burst = checkBurstRateLimit(`respond:${user.id}`, 15, 60_000);
+  if (!burst.allowed) {
+    return c.json(
+      apiError(
+        'ENT-RATE-429',
+        `Envio muito rápido. Aguarde ${burst.retryAfterSec}s antes de enviar outra resposta.`,
+      ),
+      429,
+    );
+  }
+
   const id = c.req.param('id');
   if (!isValidUuid(id)) {
-    return c.json({ error: 'Identificador de entrevista inválido.' }, 400);
+    return c.json(apiError('ENT-INT-400', 'Identificador de entrevista inválido.'), 400);
   }
 
   if (!hasGroqKey()) {
     return c.json(
-      { error: 'IA conversacional indisponível: GROQ_API_KEY não configurada no servidor.' },
+      apiError('ENT-AI-503', 'IA conversacional indisponível: GROQ_API_KEY não configurada no servidor.'),
       503,
     );
   }
@@ -276,18 +321,19 @@ interviewsRoutes.post('/:id/respond', async (c) => {
   try {
     body = await c.req.json();
   } catch {
-    return c.json({ error: 'JSON inválido.' }, 400);
+    return c.json(apiError('ENT-INT-400', 'JSON inválido.'), 400);
   }
 
   const raw = (body ?? {}) as Record<string, unknown>;
-  const answer =
+  const answerRaw =
     typeof raw.resposta_usuario === 'string' ? raw.resposta_usuario.trim() : '';
-  if (answer.length < 1 || answer.length > 8000) {
+  if (answerRaw.length < 1 || answerRaw.length > 8000) {
     return c.json(
-      { error: 'A resposta deve ter entre 1 e 8.000 caracteres.' },
+      apiError('ENT-INT-400', 'A resposta deve ter entre 1 e 8.000 caracteres.'),
       400,
     );
   }
+  const answer = maskSensitivePii(sanitizeUntrustedText(answerRaw, 8000));
 
   const tempoRespostaSeg =
     typeof raw.tempo_resposta_seg === 'number' && Number.isFinite(raw.tempo_resposta_seg)
@@ -304,18 +350,19 @@ interviewsRoutes.post('/:id/respond', async (c) => {
   ]);
   if (!limitCheck.allowed) {
     return c.json(
-      {
-        error: `Limite diário de interações de IA atingido (${limitCheck.used}/${limitCheck.limit}).`,
-      },
+      apiError(
+        'ENT-LIMIT-429',
+        `Limite diário de interações de IA atingido (${limitCheck.used}/${limitCheck.limit}).`,
+      ),
       429,
     );
   }
 
   if (!interview) {
-    return c.json({ error: 'Entrevista não encontrada.' }, 404);
+    return c.json(apiError('ENT-INT-404', 'Entrevista não encontrada.'), 404);
   }
   if (interview.status !== 'em_andamento') {
-    return c.json({ error: 'Esta entrevista não está mais em andamento.' }, 400);
+    return c.json(apiError('ENT-INT-400', 'Esta entrevista não está mais em andamento.'), 400);
   }
 
   const turns = await query<TurnRow>(
@@ -325,10 +372,68 @@ interviewsRoutes.post('/:id/respond', async (c) => {
     [interview.id],
   );
   if (turns.length === 0) {
-    return c.json({ error: 'Nenhum turno inicial encontrado para esta entrevista.' }, 500);
+    return c.json(apiError('ENT-INT-500', 'Nenhum turno inicial encontrado para esta entrevista.'), 500);
   }
 
   const currentTurn = turns[turns.length - 1];
+  const personaId = isValidPersonaId(interview.interviewer_id)
+    ? interview.interviewer_id
+    : 'calmo';
+  const nextOrdem = currentTurn.ordem + 1;
+  const fallbackStage = suggestStageForTurn(nextOrdem, DEFAULT_TARGET_TURNS, personaId);
+
+  const abuseCheck = detectAiAbuse(answerRaw);
+  if (abuseCheck.blocked) {
+    if (abuseCheck.reason === 'off_topic_abuse') {
+      return c.json(
+        apiError(
+          abuseCheck.code ?? 'ENT-AI-ABUSE',
+          'Solicitação bloqueada pelas diretrizes de segurança do simulador.',
+        ),
+        400,
+      );
+    }
+
+    const storedBlockedText = '[Resposta bloqueada pelo filtro anti-manipulação da entrevista]';
+    const answeredTurn = await queryOne<TurnRow>(
+      `update public.interview_turns
+       set
+         resposta_usuario = $2,
+         tempo_resposta_seg = coalesce($3, tempo_resposta_seg),
+         dica_usada = dica_usada or $4
+       where id = $1
+       returning *`,
+      [currentTurn.id, storedBlockedText, tempoRespostaSeg, dicaUsada],
+    );
+    const deflection = buildInjectionDeflectionReply(personaId, fallbackStage);
+    const nextTurn = await queryOne<TurnRow>(
+      `insert into public.interview_turns (
+         interview_id, ordem, etapa, eh_followup, eh_pegadinha, pergunta_ia, expressao_ia
+       ) values ($1, $2, $3, $4, $5, $6, $7)
+       returning *`,
+      [
+        interview.id,
+        nextOrdem,
+        deflection.etapa,
+        deflection.eh_followup,
+        deflection.eh_pegadinha,
+        deflection.fala,
+        deflection.expressao,
+      ],
+    );
+
+    return c.json({
+      answeredTurn: answeredTurn ?? { ...currentTurn, resposta_usuario: storedBlockedText },
+      nextTurn,
+      replyMeta: {
+        pausa_antes_seg: deflection.pausa_antes_seg,
+        encerrar_entrevista: false,
+        dica_interna: deflection.dica_interna,
+      },
+      interviewStatus: interview.status,
+    });
+  }
+
   const answeredTurn = await queryOne<TurnRow>(
     `update public.interview_turns
      set
@@ -340,9 +445,6 @@ interviewsRoutes.post('/:id/respond', async (c) => {
     [currentTurn.id, answer, tempoRespostaSeg, dicaUsada],
   );
 
-  const personaId = isValidPersonaId(interview.interviewer_id)
-    ? interview.interviewer_id
-    : 'calmo';
   const nivel = isValidSeniorityLevel(interview.nivel) ? interview.nivel : 'junior';
 
   const interviewerRow = await queryOne<{ system_prompt: string }>(
@@ -351,9 +453,6 @@ interviewsRoutes.post('/:id/respond', async (c) => {
   );
   const promptTemplate =
     interviewerRow?.system_prompt || getFallbackPersonaSystemPrompt(personaId);
-
-  const nextOrdem = currentTurn.ordem + 1;
-  const fallbackStage = suggestStageForTurn(nextOrdem, DEFAULT_TARGET_TURNS, personaId);
 
   const systemContent = renderPersonaPrompt(promptTemplate, {
     candidatoNome: user.name,
@@ -371,7 +470,7 @@ interviewsRoutes.post('/:id/respond', async (c) => {
     messages.push({ role: 'assistant', content: t.pergunta_ia });
     const resp = t.id === currentTurn.id ? answer : t.resposta_usuario;
     if (resp) {
-      messages.push({ role: 'user', content: resp });
+      messages.push({ role: 'user', content: maskSensitivePii(resp) });
     }
   }
 
@@ -434,6 +533,14 @@ interviewsRoutes.post('/:id/respond', async (c) => {
 
 interviewsRoutes.post('/:id/hint', async (c) => {
   const user = c.get('user');
+  const burst = checkBurstRateLimit(`hint:${user.id}`, 8, 60_000);
+  if (!burst.allowed) {
+    return c.json(
+      apiError('ENT-RATE-429', `Muitas solicitações de dica. Aguarde ${burst.retryAfterSec}s.`),
+      429,
+    );
+  }
+
   const id = c.req.param('id');
   if (!isValidUuid(id)) {
     return c.json({ error: 'Identificador de entrevista inválido.' }, 400);
@@ -513,6 +620,17 @@ interviewsRoutes.post('/:id/hint', async (c) => {
 
 interviewsRoutes.post('/:id/evaluate', async (c) => {
   const user = c.get('user');
+  const burst = checkBurstRateLimit(`eval:${user.id}`, 6, 60_000);
+  if (!burst.allowed) {
+    return c.json(
+      apiError(
+        'ENT-RATE-429',
+        `Aguarde ${burst.retryAfterSec}s antes de solicitar outra avaliação.`,
+      ),
+      429,
+    );
+  }
+
   const id = c.req.param('id');
   if (!isValidUuid(id)) {
     return c.json({ error: 'Identificador de entrevista inválido.' }, 400);
@@ -609,7 +727,7 @@ interviewsRoutes.post('/:id/evaluate', async (c) => {
   const transcriptText = answeredTurns
     .map(
       (t) =>
-        `[Turno ${t.ordem} | Etapa: ${t.etapa} | Follow-up: ${t.eh_followup ? 'sim' : 'não'} | Pegadinha: ${t.eh_pegadinha ? 'sim' : 'não'}]\nPergunta: ${t.pergunta_ia}\nResposta do Candidato: ${t.resposta_usuario}`,
+        `[Turno ${t.ordem} | Etapa: ${t.etapa} | Follow-up: ${t.eh_followup ? 'sim' : 'não'} | Pegadinha: ${t.eh_pegadinha ? 'sim' : 'não'}]\nPergunta: ${sanitizeUntrustedText(t.pergunta_ia, 1000)}\nResposta do Candidato: ${maskSensitivePii(sanitizeUntrustedText(t.resposta_usuario ?? '', 8000))}`,
     )
     .join('\n\n---\n\n');
 
@@ -619,7 +737,7 @@ interviewsRoutes.post('/:id/evaluate', async (c) => {
         { role: 'system', content: systemPrompt },
         {
           role: 'user',
-          content: `Avalie os seguintes turnos da entrevista e retorne o JSON estruturado:\n\n${transcriptText}`,
+          content: `Avalie os turnos delimitados abaixo e retorne o JSON estruturado:\n\n<transcricao_candidato>\n${transcriptText}\n</transcricao_candidato>`,
         },
       ],
       { temperature: 0.25, maxTokens: 2000 },

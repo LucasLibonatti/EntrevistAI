@@ -81,6 +81,10 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+alter table public.profiles add column if not exists terms_version text;
+alter table public.profiles add column if not exists terms_accepted_at timestamptz;
+alter table public.profiles add column if not exists privacy_accepted_at timestamptz;
+
 -- interviewers ---------------------------------------------------------------
 create table if not exists public.interviewers (
   id text primary key check (id in ('calmo','curioso','desafiador','provocador')),
@@ -366,6 +370,21 @@ create table if not exists public.ai_log (
   created_at timestamptz not null default now()
 );
 create index if not exists ai_log_user_time_idx on public.ai_log(user_id, created_at desc);
+
+-- support_tickets (atendimento e relatos de erro) ----------------------------
+create table if not exists public.support_tickets (
+  id uuid primary key default gen_random_uuid(),
+  protocol text not null unique,
+  user_id text references public."user"(id) on delete set null,
+  email text not null,
+  category text not null check (category in ('bug','duvida','lgpd','abuso','conta')),
+  subject text not null,
+  message text not null,
+  error_code text,
+  status text not null default 'aberto' check (status in ('aberto','em_analise','resolvido')),
+  created_at timestamptz not null default now()
+);
+create index if not exists support_tickets_created_idx on public.support_tickets(created_at desc);
 
 
 -- ============================================================================

@@ -17,7 +17,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { InterviewerAvatar } from '../components/InterviewerAvatar';
 import { useAuth } from '../context/authContext';
 import { useToast } from '../context/toastContext';
@@ -27,6 +27,7 @@ import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { useSpeechSynthesis } from '../hooks/useSpeechSynthesis';
 import { useVoiceRecorder } from '../hooks/useVoiceRecorder';
 import {
+  ApiError,
   evaluateInterview,
   fetchInterviewById,
   requestQuickHint,
@@ -80,7 +81,7 @@ export function InterviewRoomPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, loading: authLoading, demoMode } = useAuth();
+  const { user, profile, loading: authLoading, demoMode } = useAuth();
 
   const initialMediaState = (location.state as {
     initialVideo?: boolean;
@@ -119,14 +120,20 @@ export function InterviewRoomPage() {
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const [draftAnswer, setDraftAnswer] = useState('');
   const [processingStep, setProcessingStep] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<{ message: string; code?: string } | null>(null);
 
-  const attachVideo = useCallback((element: HTMLVideoElement | null) => {
-    if (element) element.srcObject = media.stream;
-  }, [media.stream]);
+  const attachVideo = useCallback(
+    (element: HTMLVideoElement | null) => {
+      if (element && element.srcObject !== media.stream) {
+        element.srcObject = media.stream;
+      }
+    },
+    [media.stream],
+  );
   const exitDialogRef = useRef<HTMLDivElement | null>(null);
   const turnStartTimeRef = useRef<number>(0);
   const spokenTurnIdRef = useRef<string | null>(null);
+  const pendingPauseRef = useRef<number>(0);
 
   useFocusTrap(confirmExitOpen, exitDialogRef, () => setConfirmExitOpen(false));
 
@@ -185,9 +192,11 @@ export function InterviewRoomPage() {
   useEffect(() => {
     if (!currentTurn || !interviewer || currentTurn.resposta_usuario) return;
     if (spokenTurnIdRef.current === currentTurn.id) return;
+    const delaySec = pendingPauseRef.current;
+    pendingPauseRef.current = 0;
     const timer = window.setTimeout(() => {
       spokenTurnIdRef.current = currentTurn.id;
-      speakTts(currentTurn.pergunta_ia, interviewer.id, 0, {
+      speakTts(currentTurn.pergunta_ia, interviewer.id, delaySec, {
         useServerTts: true,
         interviewId: interview?.id,
       });
@@ -227,6 +236,7 @@ export function InterviewRoomPage() {
         setActiveHint(null);
         setHintUsedThisTurn(false);
         turnStartTimeRef.current = Date.now();
+        pendingPauseRef.current = res.replyMeta.pausa_antes_seg ?? 0;
 
         setTurns((prev) => {
           const updated = prev.map((t) =>
@@ -246,9 +256,10 @@ export function InterviewRoomPage() {
           prev ? { ...prev, status: res.interviewStatus } : prev,
         );
       } catch (err) {
-        setActionError(
-          err instanceof Error ? err.message : 'Erro ao processar sua resposta.',
-        );
+        setActionError({
+          message: err instanceof Error ? err.message : 'Erro ao processar sua resposta.',
+          code: err instanceof ApiError ? err.code : 'ENT-ROOM-ERR',
+        });
       } finally {
         setProcessingStep(null);
       }
@@ -275,9 +286,9 @@ export function InterviewRoomPage() {
 
       const transcript = speechRec.stopListening();
       if (!transcript) {
-        setActionError(
-          'Não detectei fala. Chegue mais perto do microfone ou troque para Voz: Nuvem.',
-        );
+        setActionError({
+          message: 'Não detectei fala. Chegue mais perto do microfone ou troque para Voz: Nuvem.',
+        });
         return;
       }
       await sendAnswer(transcript);
@@ -285,9 +296,9 @@ export function InterviewRoomPage() {
     }
 
     if (demoMode) {
-      setActionError(
-        'No modo local, digite sua resposta ou entre na sua conta para transcrever áudio na nuvem.',
-      );
+      setActionError({
+        message: 'No modo local, digite sua resposta ou entre na sua conta para transcrever áudio na nuvem.',
+      });
       return;
     }
 
@@ -299,7 +310,9 @@ export function InterviewRoomPage() {
 
     const audioBlob = await recorder.stopRecording();
     if (!audioBlob || audioBlob.size === 0) {
-      setActionError('Nenhum áudio capturado. Tente falar mais perto do microfone.');
+      setActionError({
+        message: 'Nenhum áudio capturado. Tente falar mais perto do microfone.',
+      });
       return;
     }
 
@@ -307,18 +320,19 @@ export function InterviewRoomPage() {
     try {
       const stt = await transcribeAudio(audioBlob, interview.id);
       if (!stt.text) {
-        setActionError(
-          'Não detectei fala clara no áudio. Tente gravar novamente ou envie por texto.',
-        );
+        setActionError({
+          message: 'Não detectei fala clara no áudio. Tente gravar novamente ou envie por texto.',
+        });
         setProcessingStep(null);
         return;
       }
       await sendAnswer(stt.text);
     } catch (err) {
       setProcessingStep(null);
-      setActionError(
-        err instanceof Error ? err.message : 'Falha na transcrição de áudio.',
-      );
+      setActionError({
+        message: err instanceof Error ? err.message : 'Falha na transcrição de áudio.',
+        code: err instanceof ApiError ? err.code : 'ENT-STT-ERR',
+      });
     }
   };
 
@@ -349,7 +363,10 @@ export function InterviewRoomPage() {
         setActiveHint(res.hint);
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Erro ao buscar dica rápida.');
+      setActionError({
+        message: err instanceof Error ? err.message : 'Erro ao buscar dica rápida.',
+        code: err instanceof ApiError ? err.code : 'ENT-HINT-ERR',
+      });
     } finally {
       setLoadingHint(false);
     }
@@ -382,7 +399,10 @@ export function InterviewRoomPage() {
     } catch (err) {
       setProcessingStep(null);
       const msg = err instanceof Error ? err.message : 'Erro ao gerar relatório.';
-      setActionError(msg);
+      setActionError({
+        message: msg,
+        code: err instanceof ApiError ? err.code : 'ENT-EVAL-ERR',
+      });
       toast.error(msg);
     }
   };
@@ -530,9 +550,17 @@ export function InterviewRoomPage() {
                 />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-[#9ca3af]">
-                  <div className="grid h-18 w-18 place-items-center rounded-full bg-[#24272f] text-lg font-semibold text-[#e5e7eb]">
-                    {(user?.name ?? 'C').slice(0, 2).toUpperCase()}
-                  </div>
+                  {profile?.avatar_url || user?.image ? (
+                    <img
+                      src={profile?.avatar_url || user?.image || ''}
+                      alt={user?.name ?? 'Você'}
+                      className="h-16 w-16 rounded-full object-cover border border-[#343842]"
+                    />
+                  ) : (
+                    <div className="grid h-16 w-16 place-items-center rounded-full bg-[#24272f] text-lg font-semibold text-[#e5e7eb]">
+                      {(user?.name ?? 'C').slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
                   <span className="text-xs text-[#6b7280]">Câmera desligada</span>
                 </div>
               )}
@@ -602,20 +630,30 @@ export function InterviewRoomPage() {
             processingStep) && (
             <div
               className={cn(
-                'mx-auto w-full max-w-3xl rounded-lg border px-4 py-2 text-xs flex items-center gap-2',
+                'mx-auto w-full max-w-3xl rounded-lg border px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2',
                 processingStep
                   ? 'border-[#2b2f38] bg-[#16181c] text-[#d1d5db]'
                   : 'border-rose-500/30 bg-rose-500/10 text-rose-200',
               )}
             >
-              {processingStep && <Loader2 size={14} className="animate-spin shrink-0" />}
-              <span>
-                {processingStep ??
-                  actionError ??
-                  speechRec.recognitionError ??
-                  recorder.recorderError ??
-                  tts.ttsError}
-              </span>
+              <div className="flex items-center gap-2 min-w-0">
+                {processingStep && <Loader2 size={14} className="animate-spin shrink-0" />}
+                <span>
+                  {processingStep ??
+                    actionError?.message ??
+                    speechRec.recognitionError ??
+                    recorder.recorderError ??
+                    tts.ttsError}
+                </span>
+              </div>
+              {!processingStep && actionError?.code && (
+                <Link
+                  to={`/suporte?erro=${encodeURIComponent(actionError.code)}`}
+                  className="shrink-0 font-mono text-[11px] underline text-rose-200 hover:text-white"
+                >
+                  {actionError.code} · Ajuda
+                </Link>
+              )}
             </div>
           )}
         </div>

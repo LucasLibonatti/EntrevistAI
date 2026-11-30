@@ -14,6 +14,7 @@ import {
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/authContext';
+import { usePreferences } from '../context/preferencesContext';
 import { useToast } from '../context/toastContext';
 import { evaluateInterview, fetchInterviewById } from '../lib/api';
 import { cn } from '../lib/cn';
@@ -69,6 +70,7 @@ export function ReportPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user, loading: authLoading, demoMode } = useAuth();
+  const { t } = usePreferences();
   const toast = useToast();
 
   const [interview, setInterview] = useState<InterviewDetail | null>(null);
@@ -225,7 +227,7 @@ export function ReportPage() {
             className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9ca3af] hover:text-[#f3f4f6]"
           >
             <ArrowLeft size={14} />
-            Voltar para histórico
+            {t('Voltar para histórico')}
           </Link>
           <div className="flex items-center gap-2">
             <button
@@ -234,14 +236,14 @@ export function ReportPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#2b2f38] bg-[#16181c] px-3.5 py-2 text-xs font-medium text-[#e5e7eb] hover:bg-[#1c1f24] cursor-pointer"
             >
               <Printer size={14} />
-              Imprimir / PDF
+              {t('Imprimir / PDF')}
             </button>
             <Link
               to="/preparacao"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] hover:bg-white"
             >
               <Plus size={14} />
-              Nova simulação
+              {t('Nova simulação')}
             </Link>
           </div>
         </div>

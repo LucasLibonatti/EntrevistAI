@@ -3,6 +3,7 @@ import { Clock, Play, Plus, Trophy } from 'lucide-react';
 import { Link, Navigate } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/authContext';
+import { usePreferences } from '../context/preferencesContext';
 import { fetchInterviews } from '../lib/api';
 import { cn } from '../lib/cn';
 import { listDemoInterviews } from '../lib/demoStorage';
@@ -35,6 +36,7 @@ function formatDuration(sec: number): string {
 
 export function HistoryPage() {
   const { user, loading: authLoading, demoMode } = useAuth();
+  const { t } = usePreferences();
   const [items, setItems] = useState<InterviewSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -82,15 +84,15 @@ export function HistoryPage() {
       <main className="mx-auto max-w-5xl px-5 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Histórico</h1>
-            <p className="text-sm text-[#9ca3af]">Suas simulações recentes.</p>
+            <h1 className="text-2xl font-bold tracking-tight">{t('Histórico')}</h1>
+            <p className="text-sm text-[#9ca3af]">{t('Suas simulações recentes.')}</p>
           </div>
           <Link
             to="/preparacao"
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] transition hover:bg-white"
           >
             <Plus size={15} />
-            Nova simulação
+            {t('Nova simulação')}
           </Link>
         </div>
 
@@ -102,11 +104,11 @@ export function HistoryPage() {
 
         {loading ? (
           <div className="rounded-xl border border-[#262930] bg-[#16181c] p-8 text-center text-sm text-[#9ca3af]">
-            Carregando histórico...
+            {t('Carregando histórico...')}
           </div>
         ) : items.length === 0 ? (
           <div className="rounded-xl border border-[#262930] bg-[#16181c] p-10 text-center space-y-3">
-            <p className="text-base font-semibold text-[#f3f4f6]">Nenhuma simulação ainda.</p>
+            <p className="text-base font-semibold text-[#f3f4f6]">{t('Nenhuma simulação ainda.')}</p>
             <p className="text-sm text-[#9ca3af]">
               Escolha um entrevistador e faça sua primeira prática.
             </p>
@@ -115,7 +117,7 @@ export function HistoryPage() {
                 to="/preparacao"
                 className="inline-flex items-center gap-2 rounded-lg bg-[#f3f4f6] px-4 py-2 text-xs font-semibold text-[#0f1012] transition hover:bg-white"
               >
-                Preparar entrevista
+                {t('Preparar entrevista')}
               </Link>
             </div>
           </div>

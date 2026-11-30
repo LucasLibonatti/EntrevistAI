@@ -12,13 +12,23 @@ interface Props {
   listening: boolean;
 }
 
+function hasWebGLSupport(): boolean {
+  if (typeof document === 'undefined') return false;
+  try {
+    const canvas = document.createElement('canvas');
+    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
 export default function RecruiterScene({ speech, expression, listening }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<TalkingHead | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!host.current) return;
+    if (!host.current || !hasWebGLSupport()) return;
     let cancelled = false;
     let loading = true;
     let head: TalkingHead | undefined;
@@ -37,8 +47,16 @@ export default function RecruiterScene({ speech, expression, listening }: Props)
 
     function stopAnalysis() {
       if (source) {
-        source.stop();
-        source.disconnect();
+        try {
+          source.stop();
+        } catch {
+          // source may have already finished playback
+        }
+        try {
+          source.disconnect();
+        } catch {
+          // ignore disconnect race
+        }
         source = undefined;
       }
     }
@@ -46,6 +64,9 @@ export default function RecruiterScene({ speech, expression, listening }: Props)
     async function analyze(line: Extract<AvatarSpeech, { kind: 'audio' }>) {
       if (!head || !detector) return;
       const context = head.audioCtx;
+      if (context.state === 'suspended') {
+        await context.resume().catch(() => {});
+      }
       // The HTML audio element remains the playback clock even when Web Audio is blocked.
       if (context.state !== 'running') return;
       const buffer = await context.decodeAudioData(await line.blob.arrayBuffer());
@@ -90,8 +111,12 @@ export default function RecruiterScene({ speech, expression, listening }: Props)
 
     function dispose() {
       stopAnalysis();
-      detector?.disconnect();
-      detector?.port.close();
+      try {
+        detector?.disconnect();
+        detector?.port.close();
+      } catch {
+        // ignore worklet shutdown cleanup
+      }
       if (head) {
         const context = head.audioCtx;
         head.dispose();
@@ -111,6 +136,13 @@ export default function RecruiterScene({ speech, expression, listening }: Props)
           modelMovementFactor: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.15 : 0.55,
           lipsyncModules: [], update,
         });
+        // Silencia avisos ANGLE X4122 de precisão numérica do driver WebGL no Windows
+        const renderer = (
+          head as unknown as { renderer?: { debug?: { checkShaderErrors?: boolean } } }
+        ).renderer;
+        if (renderer?.debug) {
+          renderer.debug.checkShaderErrors = false;
+        }
         await head.showAvatar({ url: '/entrevistadores/recrutadora.glb', body: 'F' });
         if (cancelled) return;
         instance.current = head;
