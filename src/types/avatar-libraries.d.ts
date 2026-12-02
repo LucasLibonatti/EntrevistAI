@@ -2,9 +2,18 @@ declare module '@met4citizen/talkinghead' {
   export class TalkingHead {
     constructor(host: HTMLElement, options: Record<string, unknown>);
     audioCtx: AudioContext;
+    renderer?: {
+      toneMapping?: number;
+      toneMappingExposure?: number;
+      debug?: { checkShaderErrors?: boolean };
+    };
     mtAvatar: Record<string, { realtime: number | null; needsUpdate: boolean }>;
     isSpeaking: boolean;
-    showAvatar(avatar: { url: string; body: 'F' }): Promise<void>;
+    showAvatar(avatar: {
+      url: string;
+      body: 'M' | 'F';
+      baseline?: Record<string, number>;
+    }): Promise<void>;
     setMood(mood: string): void;
     setValue(name: string, value: number | null, duration?: number): void;
     lookAtCamera(duration: number): void;

@@ -22,7 +22,11 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-30 border-b border-[#22252b] bg-[#0f1012]/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 sm:px-5 py-3.5">
-        <Link to="/" className="flex items-center gap-2.5 group shrink-0">
+        <Link
+          to="/"
+          aria-label="EntrevistAI — Ir para a página inicial"
+          className="flex items-center gap-2.5 group shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]"
+        >
           <div className="brand-mark grid h-8 w-8 place-items-center rounded-lg border border-[#2b2f38] bg-[#181a1f] text-[#f3f4f6] transition">
             <svg
               aria-hidden="true"
@@ -43,37 +47,39 @@ export function Navbar() {
               Entrevist<em>AI</em>
             </span>
             {demoMode && (
-              <span className="hidden sm:inline-flex items-center rounded-md border border-[#2b2f38] bg-[#16181c] px-2 py-0.5 text-[11px] font-medium text-[#9ca3af]">
+              <span className="hidden sm:inline-flex items-center rounded-md border border-[#2b2f38] bg-[#16181c] px-2 py-0.5 text-[11px] font-medium text-zinc-300">
                 {t('Modo local')}
               </span>
             )}
           </div>
         </Link>
 
-        <nav className="flex items-center gap-1.5 sm:gap-2">
+        <nav aria-label="Navegação principal" className="flex items-center gap-1.5 sm:gap-2">
           {user && (
             <>
               <Link
                 to="/preparacao"
                 className={cn(
-                  'inline-flex items-center rounded-lg px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition',
+                  'inline-flex items-center rounded-lg px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]',
                   location.pathname === '/preparacao'
                     ? 'bg-[#1c1f24] text-[#f3f4f6]'
-                    : 'text-[#9ca3af] hover:bg-[#16181c] hover:text-[#f3f4f6]',
+                    : 'text-zinc-300 hover:bg-[#16181c] hover:text-white',
                 )}
               >
                 {t('Preparação')}
               </Link>
               <Link
                 to="/historico"
+                aria-label={t('Abrir histórico de simulações', 'Open interview history')}
+                title={t('Histórico de simulações', 'Interview history')}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition',
+                  'inline-flex items-center gap-1.5 rounded-lg px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]',
                   location.pathname === '/historico'
                     ? 'bg-[#1c1f24] text-[#f3f4f6]'
-                    : 'text-[#9ca3af] hover:bg-[#16181c] hover:text-[#f3f4f6]',
+                    : 'text-zinc-300 hover:bg-[#16181c] hover:text-white',
                 )}
               >
-                <History size={15} />
+                <History size={15} aria-hidden="true" />
                 <span className="hidden md:inline">{t('Histórico')}</span>
               </Link>
             </>
@@ -81,16 +87,16 @@ export function Navbar() {
 
           <Link
             to="/suporte"
-            aria-label={t('Suporte')}
-            title={t('Suporte')}
+            aria-label={t('Abrir central de suporte e ajuda', 'Open customer support')}
+            title={t('Central de suporte e ajuda', 'Customer support')}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-medium transition',
+              'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]',
               location.pathname === '/suporte'
                 ? 'bg-[#1c1f24] text-[#f3f4f6]'
-                : 'text-[#9ca3af] hover:bg-[#16181c] hover:text-[#f3f4f6]',
+                : 'text-zinc-300 hover:bg-[#16181c] hover:text-white',
             )}
           >
-            <LifeBuoy size={15} />
+            <LifeBuoy size={15} aria-hidden="true" />
             <span className="hidden lg:inline">{t('Suporte')}</span>
           </Link>
 
@@ -98,9 +104,15 @@ export function Navbar() {
             href={GITHUB_REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="GitHub (LucasLibonatti/EntrevistAI)"
-            title="GitHub · LucasLibonatti/EntrevistAI"
-            className="grid h-8 w-8 place-items-center rounded-lg border border-[#262930] bg-[#16181c] text-[#9ca3af] transition hover:border-[#343842] hover:bg-[#1c1f24] hover:text-[#f3f4f6]"
+            aria-label={t(
+              'Abrir código-fonte do EntrevistAI no GitHub (nova aba)',
+              'Open EntrevistAI source code on GitHub (new tab)',
+            )}
+            title={t(
+              'Código-fonte no GitHub (LucasLibonatti/EntrevistAI)',
+              'Source code on GitHub (LucasLibonatti/EntrevistAI)',
+            )}
+            className="grid h-8 w-8 place-items-center rounded-lg border border-[#2b2f38] bg-[#16181c] text-zinc-300 transition hover:border-zinc-500 hover:bg-[#1c1f24] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-current">
               <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
@@ -110,19 +122,39 @@ export function Navbar() {
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
-            title={theme === 'dark' ? 'Modo claro' : 'Modo escuro'}
-            className="grid h-8 w-8 place-items-center rounded-lg border border-[#262930] bg-[#16181c] text-[#9ca3af] transition hover:border-[#343842] hover:bg-[#1c1f24] hover:text-[#f3f4f6] cursor-pointer"
+            aria-label={
+              theme === 'dark'
+                ? t('Alternar para modo claro', 'Switch to light theme')
+                : t('Alternar para modo escuro', 'Switch to dark theme')
+            }
+            title={
+              theme === 'dark'
+                ? t('Alternar para modo claro', 'Switch to light theme')
+                : t('Alternar para modo escuro', 'Switch to dark theme')
+            }
+            className="grid h-8 w-8 place-items-center rounded-lg border border-[#2b2f38] bg-[#16181c] text-zinc-300 transition hover:border-zinc-500 hover:bg-[#1c1f24] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]"
           >
-            {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            {theme === 'dark' ? (
+              <Sun size={15} aria-hidden="true" />
+            ) : (
+              <Moon size={15} aria-hidden="true" />
+            )}
           </button>
 
           <button
             type="button"
             onClick={toggleLocale}
-            aria-label="Alternar idioma PT/EN"
-            title={locale === 'pt' ? 'Switch to English' : 'Mudar para Português'}
-            className="h-8 rounded-lg border border-[#262930] bg-[#16181c] px-2 font-mono text-[11px] font-medium text-[#9ca3af] transition hover:border-[#343842] hover:bg-[#1c1f24] hover:text-[#f3f4f6] cursor-pointer"
+            aria-label={
+              locale === 'pt'
+                ? 'Alterar idioma da interface para Inglês (atual: Português)'
+                : 'Switch interface language to Portuguese (current: English)'
+            }
+            title={
+              locale === 'pt'
+                ? 'Idioma: Português · Clique para mudar para Inglês'
+                : 'Language: English · Click to switch to Portuguese'
+            }
+            className="h-8 rounded-lg border border-[#2b2f38] bg-[#16181c] px-2.5 font-mono text-[11px] font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-[#1c1f24] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]"
           >
             {locale.toUpperCase()}
           </button>
@@ -136,7 +168,7 @@ export function Navbar() {
                     await logout();
                     navigate('/login');
                   }}
-                  className="hidden sm:inline-flex rounded-lg border border-[#2b2f38] bg-[#16181c] px-2.5 py-1.5 text-xs font-medium text-[#e5e7eb] transition hover:border-[#3a404c] hover:bg-[#1e2128] cursor-pointer"
+                  className="hidden sm:inline-flex rounded-lg border border-[#2b2f38] bg-[#16181c] px-2.5 py-1.5 text-xs font-medium text-[#e5e7eb] transition hover:border-[#3a404c] hover:bg-[#1e2128] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]"
                 >
                   {t('Entrar na conta')}
                 </button>
@@ -144,13 +176,13 @@ export function Navbar() {
 
               <Link
                 to="/configuracoes"
-                title={t('Configurações')}
-                aria-label={t('Configurações')}
+                title={t('Configurações da conta e privacidade', 'Account & privacy settings')}
+                aria-label={t('Abrir configurações da conta', 'Open account settings')}
                 className={cn(
-                  'inline-flex items-center gap-2 rounded-lg border px-2 py-1 text-xs transition',
+                  'inline-flex items-center gap-2 rounded-lg border px-2 py-1 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]',
                   location.pathname === '/configuracoes'
                     ? 'border-[#3a404c] bg-[#1c1f24] text-[#f3f4f6]'
-                    : 'border-[#262930] bg-[#16181c] text-[#9ca3af] hover:border-[#343842] hover:text-[#f3f4f6]',
+                    : 'border-[#2b2f38] bg-[#16181c] text-zinc-300 hover:border-zinc-500 hover:text-white',
                 )}
               >
                 {avatarSrc ? (
@@ -167,24 +199,24 @@ export function Navbar() {
                 <span className="hidden md:inline font-medium max-w-[110px] truncate">
                   {user.name}
                 </span>
-                <Settings size={13} />
+                <Settings size={13} aria-hidden="true" />
               </Link>
 
               <button
                 type="button"
                 onClick={handleLogout}
-                aria-label={t('Sair')}
-                title={t('Sair')}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#262930] bg-[#16181c] px-2.5 py-1.5 text-xs font-medium text-[#9ca3af] transition hover:border-[#343842] hover:bg-[#1c1f24] hover:text-[#f3f4f6] cursor-pointer"
+                aria-label={t('Sair da conta', 'Sign out of account')}
+                title={t('Sair da conta', 'Sign out')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#2b2f38] bg-[#16181c] px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-[#1c1f24] hover:text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]"
               >
-                <LogOut size={14} />
+                <LogOut size={14} aria-hidden="true" />
                 <span className="hidden lg:inline">{t('Sair')}</span>
               </button>
             </div>
           ) : (
             <Link
               to="/login"
-              className="inline-flex items-center rounded-lg bg-[#f3f4f6] px-3.5 py-1.5 text-xs font-semibold text-[#0f1012] transition hover:bg-white"
+              className="inline-flex items-center rounded-lg bg-[#f3f4f6] px-3.5 py-1.5 text-xs font-semibold text-[#0f1012] transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a2efd6]"
             >
               {t('Entrar')}
             </Link>

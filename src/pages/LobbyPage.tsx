@@ -10,7 +10,7 @@ import {
   ShieldAlert,
   Upload,
 } from 'lucide-react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/authContext';
 import { usePreferences } from '../context/preferencesContext';
@@ -42,8 +42,17 @@ export function LobbyPage() {
   const { t } = usePreferences();
   const toast = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [selectedPersona, setSelectedPersona] = useState<PersonaId>('calmo');
+  const initialPersona = (() => {
+    const raw = searchParams.get('persona');
+    if (raw === 'calmo' || raw === 'curioso' || raw === 'desafiador' || raw === 'provocador') {
+      return raw;
+    }
+    return 'calmo';
+  })();
+
+  const [selectedPersona, setSelectedPersona] = useState<PersonaId>(initialPersona);
   const [empresaVaga, setEmpresaVaga] = useState('');
   const [nivel, setNivel] = useState<SeniorityLevel>('junior');
   const [descricaoVaga, setDescricaoVaga] = useState('');
@@ -241,9 +250,8 @@ export function LobbyPage() {
                           </span>
                         </div>
                       </div>
-                      <p className="text-xs text-[#9ca3af]">
-                        {persona.titulo}
-                        {persona.id === 'calmo' && ' · Avatar 3D'}
+                      <p className="text-xs text-zinc-400">
+                        {persona.titulo} · Avatar 3D
                       </p>
                       <p className="text-xs leading-relaxed text-[#9ca3af]">{persona.descricao}</p>
                     </button>

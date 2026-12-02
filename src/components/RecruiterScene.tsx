@@ -3,14 +3,31 @@ import { TalkingHead } from '@met4citizen/talkinghead';
 import modelUrl from '@met4citizen/headaudio/dist/model-en-mixed.bin?url';
 import processorUrl from '@met4citizen/headaudio/dist/headworklet.min.mjs?url';
 import { estimatedViseme, type AvatarSpeech } from '../lib/avatarSpeech';
-import type { AvatarExpression } from '../types/interview';
+import type { AvatarExpression, PersonaId } from '../types/interview';
 import type { HeadAudio } from '@met4citizen/headaudio/modules/headaudio.mjs';
 
 interface Props {
+  personaId: PersonaId;
   speech: RefObject<AvatarSpeech | null>;
   expression: AvatarExpression;
   listening: boolean;
 }
+
+const AVATAR_CONFIG: Record<PersonaId, { url: string; body: 'M' | 'F' }> = {
+  calmo: { url: '/avatars/calmo.glb', body: 'F' },
+  curioso: { url: '/avatars/curioso.glb', body: 'M' },
+  desafiador: { url: '/avatars/desafiador.glb', body: 'M' },
+  provocador: { url: '/avatars/provocador.glb', body: 'F' },
+};
+
+const AVATURN_BASELINE: Record<string, number> = {
+  headRotateX: -0.05,
+  eyeBlinkLeft: 0.15,
+  eyeBlinkRight: 0.15,
+};
+
+// THREE.ACESFilmicToneMapping = 4
+const ACES_FILMIC_TONE_MAPPING = 4;
 
 function hasWebGLSupport(): boolean {
   if (typeof document === 'undefined') return false;
@@ -22,7 +39,7 @@ function hasWebGLSupport(): boolean {
   }
 }
 
-export default function RecruiterScene({ speech, expression, listening }: Props) {
+export default function RecruiterScene({ personaId, speech, expression, listening }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const instance = useRef<TalkingHead | null>(null);
   const [ready, setReady] = useState(false);
@@ -90,7 +107,9 @@ export default function RecruiterScene({ speech, expression, listening }: Props)
         }
         head.isSpeaking = Boolean(line);
         if (line?.kind === 'audio') {
-          void analyze(line).catch(() => { /* Use the text timing approximation. */ });
+          void analyze(line).catch(() => {
+            /* Use the text timing approximation. */
+          });
         }
       }
       if (!line) return;
@@ -100,9 +119,12 @@ export default function RecruiterScene({ speech, expression, listening }: Props)
         detector.update(dt);
         return;
       }
-      const index = line.kind === 'native'
-        ? line.charIndex + Math.floor((performance.now() - line.boundaryTime) / 70)
-        : Math.floor(line.text.length * line.audio.currentTime / (line.audio.duration || Infinity));
+      const index =
+        line.kind === 'native'
+          ? line.charIndex + Math.floor((performance.now() - line.boundaryTime) / 70)
+          : Math.floor(
+              (line.text.length * line.audio.currentTime) / (line.audio.duration || Infinity),
+            );
       const next = estimatedViseme(line.text[index] || ' ');
       if (next !== fallbackShape) morph(fallbackShape, null);
       fallbackShape = next;
@@ -129,24 +151,49 @@ export default function RecruiterScene({ speech, expression, listening }: Props)
     async function initialize() {
       try {
         if (cancelled || !host.current) return;
+        const avatarCfg = AVATAR_CONFIG[personaId] ?? AVATAR_CONFIG.calmo;
         head = new TalkingHead(host.current, {
-          cameraView: 'upper', cameraDistance: -1.25, cameraRotateEnable: false,
-          lightAmbientIntensity: 0.9, lightDirectIntensity: 2.9, lightDirectColor: 0xffeee0,
-          modelFPS: 25, modelPixelRatio: Math.min(1, 1.35 / window.devicePixelRatio),
+          // Enquadramento de webcam estilo Google Meet (plano fechado de busto)
+          cameraView: 'upper',
+          cameraDistance: -1.12,
+          cameraY: 0.04,
+          cameraRotateEnable: false,
+          // Iluminacao suave de 3 pontos (Key, Fill, Rim) para remover aspecto plastico
+          lightAmbientColor: 0xdbe7f5,
+          lightAmbientIntensity: 0.72,
+          lightDirectColor: 0xfff1e0,
+          lightDirectIntensity: 1.85,
+          lightDirectPhi: 0.9,
+          lightDirectTheta: 1.65,
+          lightSpotColor: 0xd6e6ff,
+          lightSpotIntensity: 2.4,
+          lightSpotPhi: 0.35,
+          lightSpotTheta: 3.9,
+          lightSpotDispersion: 0.95,
+          modelFPS: 25,
+          modelPixelRatio: Math.min(1, 1.35 / window.devicePixelRatio),
           modelMovementFactor: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.15 : 0.55,
-          lipsyncModules: [], update,
+          lipsyncModules: [],
+          update,
         });
-        // Silencia avisos ANGLE X4122 de precisão numérica do driver WebGL no Windows
-        const renderer = (
-          head as unknown as { renderer?: { debug?: { checkShaderErrors?: boolean } } }
-        ).renderer;
-        if (renderer?.debug) {
-          renderer.debug.checkShaderErrors = false;
+
+        if (head.renderer) {
+          head.renderer.toneMapping = ACES_FILMIC_TONE_MAPPING;
+          head.renderer.toneMappingExposure = 0.86;
+          if (head.renderer.debug) {
+            head.renderer.debug.checkShaderErrors = false;
+          }
         }
-        await head.showAvatar({ url: '/entrevistadores/recrutadora.glb', body: 'F' });
+
+        await head.showAvatar({
+          url: avatarCfg.url,
+          body: avatarCfg.body,
+          baseline: AVATURN_BASELINE,
+        });
         if (cancelled) return;
         instance.current = head;
         setReady(true);
+
         const context = head.audioCtx;
         if (context.audioWorklet) {
           await context.audioWorklet.addModule(processorUrl);
@@ -159,40 +206,52 @@ export default function RecruiterScene({ speech, expression, listening }: Props)
           active = null;
         }
       } catch (error) {
-        console.warn('EntrevistAI: recurso de animação indisponível.', error);
+        console.warn('EntrevistAI: recurso 3D indisponível para esta persona, mantendo foto.', error);
         if (!instance.current) dispose();
       } finally {
         loading = false;
         if (cancelled) dispose();
       }
     }
+
     void Promise.resolve().then(initialize);
     return () => {
       cancelled = true;
       if (!loading) dispose();
     };
-  }, [speech]);
+  }, [personaId, speech]);
 
   useEffect(() => {
     const head = instance.current;
     if (!ready || !head) return;
     head.setMood(expression === 'sorriso' ? 'happy' : 'neutral');
     head.setValue('browOuterUpLeft', expression === 'cetico' ? 0.4 : 0, 280);
-    head.setValue('browInnerUp', expression === 'surpreso' ? 0.5 : expression === 'pensativo' ? 0.18 : 0, 280);
+    head.setValue(
+      'browInnerUp',
+      expression === 'surpreso' ? 0.5 : expression === 'pensativo' ? 0.18 : 0,
+      280,
+    );
   }, [ready, expression]);
 
   useEffect(() => {
     const head = instance.current;
     if (!ready || !head || !listening) return;
     head.lookAtCamera(8000);
-    const nod = window.setTimeout(() => head.setValue('headRotateX', 0.095, 220), 2100);
-    const settle = window.setTimeout(() => head.setValue('headRotateX', null, 320), 2470);
+    const nod = window.setTimeout(() => head.setValue('headRotateX', 0.06, 220), 2100);
+    const settle = window.setTimeout(() => head.setValue('headRotateX', -0.05, 320), 2470);
     return () => {
       clearTimeout(nod);
       clearTimeout(settle);
-      instance.current?.setValue('headRotateX', null, 220);
+      instance.current?.setValue('headRotateX', -0.05, 220);
     };
   }, [ready, listening]);
 
-  return <div ref={host} aria-hidden="true" className="recruiter-scene" data-ready={ready} />;
+  return (
+    <div
+      ref={host}
+      aria-hidden="true"
+      className="recruiter-scene"
+      data-ready={ready}
+    />
+  );
 }

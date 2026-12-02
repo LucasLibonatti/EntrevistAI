@@ -122,7 +122,11 @@ html.light { --mint: #0f766e; }
 html.light .brand-mark { color: #ffffff; }
 .brand-title { letter-spacing: -.045em; }
 .brand-title em { color: var(--mint); font-style: normal; }
-.hero-title { font-family: Georgia, serif; font-weight: 400; letter-spacing: -.045em; }
+.hero-title {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
 .call-room { background: #101d21; }
 .call-room > header, .call-room > footer { background: #102127; border-color: #304147; }
 html.light .call-room { background: #eef1f5 !important; }
@@ -153,9 +157,45 @@ html.light .call-room > footer { background: #ffffff !important; border-color: #
   .self-view > div:first-child > div { height: 32px; width: 32px; }
 }
 
-.recruiter-scene { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.recruiter-scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 350ms ease;
+}
+.recruiter-scene::before {
+  content: '';
+  position: absolute;
+  inset: -16px;
+  background: #142024 url('/entrevistadores/escritorio.webp') center / cover no-repeat;
+  filter: blur(8px) brightness(0.84);
+  transform: scale(1.06);
+  z-index: 0;
+}
 .recruiter-scene[data-ready="true"] {
   opacity: 1;
-  background: #c8baaa url('/entrevistadores/escritorio.webp') center / cover;
 }
-.recruiter-scene canvas { display: block; }
+.recruiter-scene canvas {
+  position: relative;
+  z-index: 1;
+  display: block;
+  background: transparent;
+}
+
+.mockup-wave i {
+  display: block;
+  width: 3px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--mint);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mockup-wave i {
+    animation: voice-level 0.55s ease-in-out infinite alternate;
+  }
+  .mockup-wave i:nth-child(2) { animation-delay: -0.35s; }
+  .mockup-wave i:nth-child(3) { animation-delay: -0.18s; }
+  .mockup-wave i:nth-child(4) { animation-delay: -0.45s; }
+}

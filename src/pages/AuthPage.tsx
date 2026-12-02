@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowRight, KeyRound, Mail, User } from 'lucide-react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Navbar } from '../components/Navbar';
 import { useAuth } from '../context/authContext';
 import { usePreferences } from '../context/preferencesContext';
@@ -17,6 +17,11 @@ export function AuthPage() {
   const { user, health, refreshAuth, enterDemoMode } = useAuth();
   const { t } = usePreferences();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const personaParam = searchParams.get('persona');
+  const nextSetupPath = personaParam
+    ? `/preparacao?persona=${encodeURIComponent(personaParam)}`
+    : '/preparacao';
 
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
@@ -28,7 +33,7 @@ export function AuthPage() {
   const [error, setError] = useState<{ message: string; code?: string } | null>(null);
 
   if (user) {
-    return <Navigate to="/preparacao" replace />;
+    return <Navigate to={nextSetupPath} replace />;
   }
 
   const dbOnline = Boolean(health?.db);
@@ -65,7 +70,7 @@ export function AuthPage() {
         await acceptLegalConsent(health?.termsVersion || '2026-11').catch(() => {});
       }
       await refreshAuth();
-      navigate('/preparacao');
+      navigate(nextSetupPath);
     } catch (err) {
       setError({
         message: err instanceof Error ? err.message : 'Falha na autenticação.',
@@ -99,7 +104,7 @@ export function AuthPage() {
   const handleDemoEnter = (e: FormEvent) => {
     e.preventDefault();
     enterDemoMode(demoName);
-    navigate('/preparacao');
+    navigate(nextSetupPath);
   };
 
   return (
