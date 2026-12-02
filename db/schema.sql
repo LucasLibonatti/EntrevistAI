@@ -15,48 +15,48 @@ create table if not exists public."user" (
   id text primary key,
   name text not null,
   email text not null unique,
-  "emailVerified" boolean not null default false,
+  email_verified boolean not null default false,
   image text,
-  "createdAt" timestamptz not null default now(),
-  "updatedAt" timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 create table if not exists public."session" (
   id text primary key,
-  "expiresAt" timestamptz not null,
+  expires_at timestamptz not null,
   token text not null unique,
-  "createdAt" timestamptz not null default now(),
-  "updatedAt" timestamptz not null default now(),
-  "ipAddress" text,
-  "userAgent" text,
-  "userId" text not null references public."user"(id) on delete cascade
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  ip_address text,
+  user_agent text,
+  user_id text not null references public."user"(id) on delete cascade
 );
-create index if not exists session_user_id_idx on public."session"("userId");
+create index if not exists session_user_id_idx on public."session"(user_id);
 
 create table if not exists public."account" (
   id text primary key,
-  "accountId" text not null,
-  "providerId" text not null,
-  "userId" text not null references public."user"(id) on delete cascade,
-  "accessToken" text,
-  "refreshToken" text,
-  "idToken" text,
-  "accessTokenExpiresAt" timestamptz,
-  "refreshTokenExpiresAt" timestamptz,
-  "scope" text,
+  account_id text not null,
+  provider_id text not null,
+  user_id text not null references public."user"(id) on delete cascade,
+  access_token text,
+  refresh_token text,
+  id_token text,
+  access_token_expires_at timestamptz,
+  refresh_token_expires_at timestamptz,
+  scope text,
   password text,
-  "createdAt" timestamptz not null default now(),
-  "updatedAt" timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
-create index if not exists account_user_id_idx on public."account"("userId");
+create index if not exists account_user_id_idx on public."account"(user_id);
 
 create table if not exists public."verification" (
   id text primary key,
   identifier text not null,
   value text not null,
-  "expiresAt" timestamptz not null,
-  "createdAt" timestamptz not null default now(),
-  "updatedAt" timestamptz not null default now()
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 create index if not exists verification_identifier_idx on public."verification"(identifier);
 

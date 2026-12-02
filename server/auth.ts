@@ -61,6 +61,8 @@ async function dispatchVerificationEmail(to: string, name: string, url: string) 
 }
 
 function createAuth() {
+  // Em produção (Vercel), BETTER_AUTH_URL deve ser configurado explicitamente.
+  // O fallback para VERCEL_* serve apenas para previews locais/development.
   const baseURL =
     process.env.BETTER_AUTH_URL ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
@@ -68,6 +70,10 @@ function createAuth() {
       : process.env.VERCEL_URL
         ? `https://${process.env.VERCEL_URL}`
         : 'http://localhost:5173');
+
+  if (!process.env.BETTER_AUTH_URL && process.env.VERCEL) {
+    console.warn('[EntrevistAI Auth] BETTER_AUTH_URL não definido no Vercel; usando fallback automático. Configure a variável em Production para evitar problemas de redirect OAuth.');
+  }
 
   const googleClientId = process.env.GOOGLE_CLIENT_ID;
   const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
@@ -93,34 +99,46 @@ function createAuth() {
     };
   }
 
+  // BETTER_AUTH_SECRET é obrigatório em produção; falha explícita se ausente.
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error('BETTER_AUTH_SECRET ausente ou muito curto (mínimo 32 caracteres). Gere uma chave segura e configure no Vercel/ambiente.');
+  }
+
+  // trustedOrigins: inclui baseURL, localhost e URLs do Vercel conhecidas.
+  // Em produção, o origin da requisição (mesmo domínio) é aceito automaticamente.
+  const trustedOrigins = (request?: Request) => {
+    const origins = new Set<string>([baseURL, 'http://localhost:5173', 'http://localhost:4173']);
+    if (process.env.VERCEL_URL) {
+      origins.add(`https://${process.env.VERCEL_URL}`);
+    }
+    if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+      origins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+    }
+    const origin = request?.headers.get('origin');
+    const forwardedHost = request?.headers.get('x-forwarded-host');
+    const host = forwardedHost || request?.headers.get('host');
+    // Permite localhost HTTP (dev)
+    if (origin && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+      origins.add(origin);
+    }
+    // Permite o origin da própria requisição se for HTTPS e corresponder ao host (produção mesmo domínio)
+    if (
+      origin &&
+      host &&
+      /^https:\/\/[a-z0-9.-]+$/i.test(origin) &&
+      origin === `https://${host.split(',')[0].trim()}`
+    ) {
+      origins.add(origin);
+    }
+    return [...origins];
+  };
+
   return betterAuth({
     database: getPool(),
     baseURL,
-    secret: process.env.BETTER_AUTH_SECRET || 'dev-only-secret-change-in-production-32chars',
-    trustedOrigins: (request) => {
-      const origins = new Set<string>([baseURL, 'http://localhost:5173', 'http://localhost:4173']);
-      if (process.env.VERCEL_URL) {
-        origins.add(`https://${process.env.VERCEL_URL}`);
-      }
-      if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-        origins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
-      }
-      const origin = request?.headers.get('origin');
-      const forwardedHost = request?.headers.get('x-forwarded-host');
-      const host = forwardedHost || request?.headers.get('host');
-      if (origin && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-        origins.add(origin);
-      }
-      if (
-        origin &&
-        host &&
-        /^https:\/\/[a-z0-9.-]+$/i.test(origin) &&
-        origin === `https://${host.split(',')[0].trim()}`
-      ) {
-        origins.add(origin);
-      }
-      return [...origins];
-    },
+    secret,
+    trustedOrigins,
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 6,
