@@ -14,6 +14,51 @@ create extension if not exists pgcrypto;
 -- expiresAt, userId, accountId, providerId, accessToken, etc.).
 -- Usamos identificadores quoted ("camelCase") para compatibilidade exata.
 
+-- Corrige a versão anterior em snake_case antes de criar tabelas e índices.
+do $$
+declare
+  legacy record;
+begin
+  for legacy in
+    select * from (values
+      ('user', 'email_verified', 'emailVerified'),
+      ('user', 'created_at', 'createdAt'),
+      ('user', 'updated_at', 'updatedAt'),
+      ('session', 'expires_at', 'expiresAt'),
+      ('session', 'created_at', 'createdAt'),
+      ('session', 'updated_at', 'updatedAt'),
+      ('session', 'ip_address', 'ipAddress'),
+      ('session', 'user_agent', 'userAgent'),
+      ('session', 'user_id', 'userId'),
+      ('account', 'account_id', 'accountId'),
+      ('account', 'provider_id', 'providerId'),
+      ('account', 'user_id', 'userId'),
+      ('account', 'access_token', 'accessToken'),
+      ('account', 'refresh_token', 'refreshToken'),
+      ('account', 'id_token', 'idToken'),
+      ('account', 'access_token_expires_at', 'accessTokenExpiresAt'),
+      ('account', 'refresh_token_expires_at', 'refreshTokenExpiresAt'),
+      ('account', 'created_at', 'createdAt'),
+      ('account', 'updated_at', 'updatedAt'),
+      ('verification', 'expires_at', 'expiresAt'),
+      ('verification', 'created_at', 'createdAt'),
+      ('verification', 'updated_at', 'updatedAt')
+    ) as columns_to_rename(table_name, old_name, new_name)
+  loop
+    if exists (
+      select 1
+      from information_schema.columns as c
+      where c.table_schema = 'public'
+        and c.table_name = legacy.table_name
+        and c.column_name = legacy.old_name
+    ) then
+      execute format('alter table public.%I rename column %I to %I',
+        legacy.table_name, legacy.old_name, legacy.new_name);
+    end if;
+  end loop;
+end;
+$$;
+
 create table if not exists public."user" (
   id text primary key,
   name text not null,

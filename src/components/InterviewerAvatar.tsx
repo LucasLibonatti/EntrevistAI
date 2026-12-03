@@ -6,6 +6,13 @@ const RecruiterScene = lazy(() =>
   import('./RecruiterScene').catch(() => ({ default: () => <></> })),
 );
 
+const PERSONA_PHOTO: Record<PersonaId, string> = {
+  calmo: '/entrevistadores/calmo.jpg',
+  curioso: '/entrevistadores/curioso.jpg',
+  desafiador: '/entrevistadores/desafiador.jpg',
+  provocador: '/entrevistadores/Provocador.webp',
+};
+
 export function InterviewerAvatar({
   personaId,
   speech,
@@ -19,7 +26,7 @@ export function InterviewerAvatar({
 }) {
   return (
     <>
-      <img src={`/entrevistadores/${personaId}.jpg`} alt="" className="recruiter-photo" />
+      <img src={PERSONA_PHOTO[personaId] ?? PERSONA_PHOTO.calmo} alt="" className="recruiter-photo" />
       <Suspense fallback={null}>
         <RecruiterScene
           key={personaId}

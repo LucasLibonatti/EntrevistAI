@@ -13,11 +13,15 @@ interface Props {
   listening: boolean;
 }
 
-const AVATAR_CONFIG: Record<PersonaId, { url: string; body: 'M' | 'F' }> = {
-  calmo: { url: '/avatars/calmo.glb', body: 'F' },
-  curioso: { url: '/avatars/curioso.glb', body: 'M' },
-  desafiador: { url: '/avatars/desafiador.glb', body: 'M' },
-  provocador: { url: '/avatars/provocador.glb', body: 'F' },
+const AVATAR_CONFIG: Record<PersonaId, { url: string; body: 'M' | 'F'; bg: string }> = {
+  calmo: { url: '/avatars/calmo.glb', body: 'F', bg: '/entrevistadores/calmo%20fundo.webp' },
+  curioso: { url: '/avatars/curioso.glb', body: 'M', bg: '/entrevistadores/fundo%20curioso.jpg' },
+  desafiador: {
+    url: '/avatars/desafiador.glb',
+    body: 'M',
+    bg: '/entrevistadores/fundo%20desafiador.jpg',
+  },
+  provocador: { url: '/avatars/provocador.glb', body: 'F', bg: '/entrevistadores/provocador.jpg' },
 };
 
 const AVATURN_BASELINE: Record<string, number> = {
@@ -246,12 +250,15 @@ export default function RecruiterScene({ personaId, speech, expression, listenin
     };
   }, [ready, listening]);
 
+  const bgUrl = (AVATAR_CONFIG[personaId] ?? AVATAR_CONFIG.calmo).bg;
+
   return (
     <div
       ref={host}
       aria-hidden="true"
       className="recruiter-scene"
       data-ready={ready}
+      style={{ '--recruiter-bg': `url('${bgUrl}')` } as React.CSSProperties}
     />
   );
 }

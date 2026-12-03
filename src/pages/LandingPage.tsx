@@ -18,6 +18,7 @@ import type { PersonaId } from '../types/interview';
 const PERSONA_UI: Record<
   PersonaId,
   {
+    photo: string;
     summary: string;
     tags: [string, string];
     sampleCaption: string;
@@ -25,6 +26,7 @@ const PERSONA_UI: Record<
   }
 > = {
   calmo: {
+    photo: '/entrevistadores/calmo.jpg',
     summary: 'Acolhedor e paciente, foca em trajetória, comunicação e fit cultural.',
     tags: ['Soft skills', 'Fit cultural'],
     sampleCaption:
@@ -32,6 +34,7 @@ const PERSONA_UI: Record<
     sampleFeedback: 'Boa contextualização inicial. Faltou apenas citar o resultado numérico.',
   },
   curioso: {
+    photo: '/entrevistadores/curioso.jpg',
     summary: 'Investigativo, aprofunda decisões técnicas e escolhas de arquitetura do currículo.',
     tags: ['Arquitetura', 'Follow-ups'],
     sampleCaption:
@@ -39,6 +42,7 @@ const PERSONA_UI: Record<
     sampleFeedback: 'Explicou bem os trade-offs entre consistência relacional e schema flexível.',
   },
   desafiador: {
+    photo: '/entrevistadores/desafiador.jpg',
     summary: 'Direto e exigente, cruza requisitos da vaga com lacunas reais e cobra métricas.',
     tags: ['Métricas', 'Lacunas no CV'],
     sampleCaption:
@@ -46,6 +50,7 @@ const PERSONA_UI: Record<
     sampleFeedback: 'Resposta objetiva com métrica real (1,8s → 120ms) e protagonismo claro.',
   },
   provocador: {
+    photo: '/entrevistadores/Provocador.webp',
     summary: 'Cético e incisivo, testa compostura emocional e desmonta discursos ensaiados.',
     tags: ['Stress test', 'Compostura'],
     sampleCaption:
@@ -180,7 +185,7 @@ export function LandingPage() {
               <div className="relative p-4 space-y-3 bg-[#10191d]">
                 <div className="relative overflow-hidden rounded-xl border border-[#2d3d42] bg-[#142228] aspect-[16/9]">
                   <img
-                    src={`/entrevistadores/${selectedPersona}.jpg`}
+                    src={activeUi.photo}
                     alt={`Prévia de ${activePersona?.nome ?? 'entrevistador'}`}
                     className="h-full w-full object-cover object-[50%_28%]"
                   />
@@ -314,7 +319,7 @@ export function LandingPage() {
                 >
                   <div className="relative overflow-hidden rounded-lg">
                     <img
-                      src={`/entrevistadores/${persona.id}.jpg`}
+                      src={meta.photo}
                       alt={persona.nome}
                       loading="lazy"
                       className="aspect-[3/2] w-full object-cover object-[50%_25%] transition duration-300 group-hover:scale-[1.02]"

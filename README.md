@@ -55,7 +55,7 @@ O avatar usa [TalkingHead](https://github.com/met4citizen/TalkingHead) e [HeadAu
    - `BETTER_AUTH_URL=http://localhost:5173`
    - `GROQ_API_KEY` (chave da Groq API)
 3. **Provisione o banco no Neon:**
-   Cole e execute [db/schema.sql](db/schema.sql) no SQL Editor do console do Neon.
+   Cole e execute [db/schema.sql](db/schema.sql) no SQL Editor do banco indicado por `DATABASE_URL`. O script cria a estrutura em um banco vazio e também renomeia as colunas da versão anterior do Better Auth. Se a API já estiver rodando, reinicie-a depois de aplicar o script.
 4. **Inicie frontend + API Hono:**
    ```bash
    npm run dev

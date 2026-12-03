@@ -224,7 +224,11 @@ export function LobbyPage() {
                       )}
                     >
                       <img
-                        src={`/entrevistadores/${persona.id}.jpg`}
+                        src={
+                          persona.id === 'provocador'
+                            ? '/entrevistadores/Provocador.webp'
+                            : `/entrevistadores/${persona.id}.jpg`
+                        }
                         alt=""
                         className="aspect-[2.6/1] w-full rounded-lg object-cover object-[50%_30%]"
                       />
