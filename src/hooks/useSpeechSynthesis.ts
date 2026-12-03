@@ -111,7 +111,7 @@ export function useSpeechSynthesis() {
           setIsWaitingPause(false);
           setIsSpeaking(false);
           setTtsError(
-            'Voz em português indisponível no navegador. Clique em "Repetir voz" para tentar o Edge Neural.',
+            'Não foi possível reproduzir a voz agora. Clique em "Repetir voz" para tentar novamente.',
           );
           return;
         }
@@ -198,7 +198,7 @@ export function useSpeechSynthesis() {
         const localVoiceReady = browserSupported && window.speechSynthesis.getVoices()
           .some((voice) => voice.localService && voice.lang.toLowerCase() === 'pt-br');
         const timeout = localVoiceReady
-          ? window.setTimeout(() => controller.abort(), 2200)
+          ? window.setTimeout(() => controller.abort(), 8000)
           : undefined;
         try {
           const { blob } = await synthesizeSpeechAudio(
